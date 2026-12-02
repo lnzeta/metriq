@@ -70,10 +70,8 @@ jobs:
         run: uv python install 3.12
       - name: Sync dependencies
         run: uv sync --python 3.12 --locked --all-extras
-      - name: Fetch base branch and release tags
-        run: |
-          git fetch origin main:refs/remotes/origin/main
-          git fetch --tags --force
+      - name: Fetch base branch
+        run: git fetch origin main:refs/remotes/origin/main
       - name: Coverage
         run: uv run --python 3.12 poe coverage
       - name: Changed-line coverage

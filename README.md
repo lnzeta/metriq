@@ -274,15 +274,13 @@ uv run poe full          # check + format-check + complexity + coverage + delta 
 
 Other tasks: `format`, `format-check`, `fix`, `test-fast` (pytest-testmon),
 `complexity` (complexipy), `coverage`, `coverage-delta` (diff-cover against
-the previous release tag, or against `origin/main` on pull requests), and
-`bench`.
+`origin/main`), and `bench`.
 
 `bench` runs report-only performance comparisons on deterministic synthetic
 data and prints medians plus environment versions; it enforces no timing
 thresholds.
 Coverage is branch-aware with a 99% floor; changed-line coverage must be 100%
-against the previous release tag on `main` and against `origin/main` on pull
-requests.
+against `origin/main`.
 Complexity is capped at 15 by complexipy, and `ty` 0.0.114 is a blocking gate.
 
 ## Changelog
