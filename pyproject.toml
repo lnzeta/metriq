@@ -1,6 +1,6 @@
 [project]
 name = "metriq"
-version = "0.1.0"
+version = "0.1.1"
 description = "Fast, numpy-first financial performance statistics with strict validation and optional compatibility adapters."
 readme = "README.md"
 license = "AGPL-3.0-only"
@@ -27,7 +27,6 @@ dependencies = ["numpy>=1.26,<3"]
 Homepage = "https://github.com/lnzeta/metriq"
 Repository = "https://github.com/lnzeta/metriq"
 Issues = "https://github.com/lnzeta/metriq/issues"
-Changelog = "https://github.com/lnzeta/metriq/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 pandas = ["pandas>=2.2,<4"]

@@ -644,74 +644,6 @@ wheels = [
 ]
 
 [[package]]
-name = "metriq"
-version = "0.1.0"
-source = { editable = "." }
-dependencies = [
-    { name = "numpy" },
-]
-
-[package.optional-dependencies]
-fast = [
-    { name = "numba" },
-]
-pandas = [
-    { name = "pandas" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "complexipy" },
-    { name = "diff-cover" },
-    { name = "empyrical-reloaded" },
-    { name = "ffn" },
-    { name = "hypothesis" },
-    { name = "numba" },
-    { name = "pandas" },
-    { name = "poethepoet" },
-    { name = "pyfolio-reloaded" },
-    { name = "pytest" },
-    { name = "pytest-cov" },
-    { name = "pytest-testmon" },
-    { name = "pytest-xdist" },
-    { name = "quantstats" },
-    { name = "ruff" },
-    { name = "skfolio" },
-    { name = "syrupy" },
-    { name = "ty" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "numba", marker = "extra == 'fast'", specifier = ">=0.60" },
-    { name = "numpy", specifier = ">=1.26,<3" },
-    { name = "pandas", marker = "extra == 'pandas'", specifier = ">=2.2,<4" },
-]
-provides-extras = ["pandas", "fast"]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "complexipy", specifier = ">=4.0" },
-    { name = "diff-cover", specifier = ">=9.0" },
-    { name = "empyrical-reloaded", specifier = "==0.7.3" },
-    { name = "ffn", specifier = "==1.4.1" },
-    { name = "hypothesis", specifier = ">=6.100" },
-    { name = "numba", specifier = ">=0.68.1" },
-    { name = "pandas", specifier = ">=2.2,<4" },
-    { name = "poethepoet", specifier = ">=0.32" },
-    { name = "pyfolio-reloaded", specifier = "==0.10.2" },
-    { name = "pytest", specifier = ">=8.3" },
-    { name = "pytest-cov", specifier = ">=6.0" },
-    { name = "pytest-testmon", specifier = ">=2.1" },
-    { name = "pytest-xdist", specifier = ">=3.6" },
-    { name = "quantstats", specifier = "==0.0.86" },
-    { name = "ruff", specifier = ">=0.9" },
-    { name = "skfolio", specifier = "==1.15.9" },
-    { name = "syrupy", specifier = ">=4.7" },
-    { name = "ty", specifier = "==0.0.114" },
-]
-
-[[package]]
 name = "ffn"
 version = "1.4.1"
 source = { registry = "https://pypi.org/simple" }
@@ -1261,6 +1193,74 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/bd/c0/9f7c9a46090390368a4d7bcb76bb87a4a36c421e4c0792cdb53486ffac7a/matplotlib_inline-0.2.2.tar.gz", hash = "sha256:72f3fe8fce36b70d4a5b612f899090cd0401deddc4ea90e1572b9f4bfb058c79", size = 8150, upload-time = "2026-05-08T17:33:33.49Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/41/09/5b161152e2d90f7b87f781c2e1267494aef9c32498df793f73ad0a0a494a/matplotlib_inline-0.2.2-py3-none-any.whl", hash = "sha256:3c821cf1c209f59fb2d2d64abbf5b23b67bcb2210d663f9918dd851c6da1fcf6", size = 9534, upload-time = "2026-05-08T17:33:32.055Z" },
+]
+
+[[package]]
+name = "metriq"
+version = "0.1.1"
+source = { editable = "." }
+dependencies = [
+    { name = "numpy" },
+]
+
+[package.optional-dependencies]
+fast = [
+    { name = "numba" },
+]
+pandas = [
+    { name = "pandas" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "complexipy" },
+    { name = "diff-cover" },
+    { name = "empyrical-reloaded" },
+    { name = "ffn" },
+    { name = "hypothesis" },
+    { name = "numba" },
+    { name = "pandas" },
+    { name = "poethepoet" },
+    { name = "pyfolio-reloaded" },
+    { name = "pytest" },
+    { name = "pytest-cov" },
+    { name = "pytest-testmon" },
+    { name = "pytest-xdist" },
+    { name = "quantstats" },
+    { name = "ruff" },
+    { name = "skfolio" },
+    { name = "syrupy" },
+    { name = "ty" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "numba", marker = "extra == 'fast'", specifier = ">=0.60" },
+    { name = "numpy", specifier = ">=1.26,<3" },
+    { name = "pandas", marker = "extra == 'pandas'", specifier = ">=2.2,<4" },
+]
+provides-extras = ["pandas", "fast"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "complexipy", specifier = ">=4.0" },
+    { name = "diff-cover", specifier = ">=9.0" },
+    { name = "empyrical-reloaded", specifier = "==0.7.3" },
+    { name = "ffn", specifier = "==1.4.1" },
+    { name = "hypothesis", specifier = ">=6.100" },
+    { name = "numba", specifier = ">=0.68.1" },
+    { name = "pandas", specifier = ">=2.2,<4" },
+    { name = "poethepoet", specifier = ">=0.32" },
+    { name = "pyfolio-reloaded", specifier = "==0.10.2" },
+    { name = "pytest", specifier = ">=8.3" },
+    { name = "pytest-cov", specifier = ">=6.0" },
+    { name = "pytest-testmon", specifier = ">=2.1" },
+    { name = "pytest-xdist", specifier = ">=3.6" },
+    { name = "quantstats", specifier = "==0.0.86" },
+    { name = "ruff", specifier = ">=0.9" },
+    { name = "skfolio", specifier = "==1.15.9" },
+    { name = "syrupy", specifier = ">=4.7" },
+    { name = "ty", specifier = "==0.0.114" },
 ]
 
 [[package]]

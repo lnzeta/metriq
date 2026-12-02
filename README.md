@@ -6,7 +6,7 @@
 [![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](https://github.com/lnzeta/metriq/blob/main/LICENSE)
 
 metriq is a numpy-first library for financial performance statistics. It
-provides a small, strictly validated official API backed by a standalone numpy
+provides a small, strictly validated API backed by a standalone numpy
 core, plus optional compatibility adapters for existing performance-statistics
 code.
 
@@ -14,7 +14,7 @@ code.
 - pandas is an optional extra; the core never imports it.
 - numba is optional via the `fast` extra; it is used only for large rolling
   workloads where it amortizes JIT startup.
-- The core and official API do not import adapters or optional dependencies.
+- The core and API do not import adapters or optional dependencies.
 
 ## Install
 
@@ -35,9 +35,9 @@ workloads:
 pip install "metriq[fast]"
 ```
 
-## Official API
+## API
 
-The official API is the primary interface. Inputs are validated on entry;
+The API is the primary interface. Inputs are validated on entry;
 empty, all-NaN, non-monotonic, timezone-aware, and otherwise invalid samples
 raise instead of being filled silently.
 
@@ -120,14 +120,14 @@ fs.sharpe_difference_test(prepared, other)
 ## Adapters
 
 Optional adapters expose compatible numeric surfaces for existing
-performance-statistics code. The core and official API do not depend on them.
+performance-statistics code. The core and API do not depend on them.
 
 ### ffn adapter (target 1.4.1)
 
 The adapter exposes ffn-compatible containers backed by `metriq.core`. It
 accepts non-positive price levels for bankrupt or zero-price equity curves;
 `returns` preserves infinite simple returns from a zero-to-positive transition,
-while metrics treat those observations as missing. The official API
+while metrics treat those observations as missing. The API
 rejects non-positive prices when `kind="prices"`; with the default
 `kind="auto"`, a non-positive sample is classified as returns.
 
@@ -248,7 +248,7 @@ Run `uv run poe bench` for the numbers on your machine.
 ## Architecture
 
 ```text
-core (numpy)  <-  official API  <-  adapters
+core (numpy)  <-  API  <-  adapters
                       ^
                 optional numba kernels (lazy)
 ```
@@ -282,10 +282,6 @@ thresholds.
 Coverage is branch-aware with a 99% floor; changed-line coverage must be 100%
 against `origin/main`.
 Complexity is capped at 15 by complexipy, and `ty` 0.0.114 is a blocking gate.
-
-## Changelog
-
-See the [changelog](https://github.com/lnzeta/metriq/blob/main/CHANGELOG.md).
 
 ## License
 
