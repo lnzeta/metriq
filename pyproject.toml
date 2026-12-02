@@ -1,0 +1,168 @@
+[project]
+name = "metriq"
+version = "0.1.0"
+description = "Fast, numpy-first financial performance statistics with strict validation and optional compatibility adapters."
+readme = "README.md"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE", "THIRD_PARTY_LICENSES"]
+authors = [{ name = "lnzeta", email = "112079999+lnzeta@users.noreply.github.com" }]
+requires-python = ">=3.12,<3.15"
+keywords = ["finance", "statistics", "performance", "drawdown", "risk", "returns"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Financial and Insurance Industry",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Office/Business :: Financial :: Investment",
+    "Topic :: Scientific/Engineering :: Mathematics",
+    "Typing :: Typed",
+]
+dependencies = ["numpy>=1.26,<3"]
+
+[project.urls]
+Homepage = "https://github.com/lnzeta/metriq"
+Repository = "https://github.com/lnzeta/metriq"
+Issues = "https://github.com/lnzeta/metriq/issues"
+Changelog = "https://github.com/lnzeta/metriq/blob/main/CHANGELOG.md"
+
+[project.optional-dependencies]
+pandas = ["pandas>=2.2,<4"]
+fast = ["numba>=0.60"]
+
+[dependency-groups]
+dev = [
+    "complexipy>=4.0",
+    "diff-cover>=9.0",
+    "empyrical-reloaded==0.7.3",
+    "ffn==1.4.1",
+    "hypothesis>=6.100",
+    "numba>=0.68.1",
+    "pandas>=2.2,<4",
+    "poethepoet>=0.32",
+    "pyfolio-reloaded==0.10.2",
+    "pytest>=8.3",
+    "pytest-cov>=6.0",
+    "pytest-testmon>=2.1",
+    "pytest-xdist>=3.6",
+    "quantstats==0.0.86",
+    "ruff>=0.9",
+    "skfolio==1.15.9",
+    "syrupy>=4.7",
+    "ty==0.0.114",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv]
+package = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    "ANN401",
+    "COM812",
+    "CPY001",
+    "D203",
+    "D213",
+    "EM101",
+    "EM102",
+    "FBT001",
+    "FBT002",
+    "G004",
+    "INP001",
+    "ISC001",
+    "PLR0913",
+    "TRY003",
+    "TRY300",
+    "TRY400",
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = [
+    "D",
+    "PLR2004",
+    "S101",
+    "S603",
+    "S607",
+    "SLF001",
+    "T201",
+]
+
+[tool.ruff.format]
+indent-style = "space"
+line-ending = "lf"
+
+[tool.ty.src]
+include = ["src", "tests"]
+
+[tool.ty.environment]
+python-version = "3.12"
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+addopts = "-ra --strict-markers --strict-config"
+markers = [
+    "unit: fast deterministic unit tests",
+    "property: hypothesis property-based tests",
+    "golden: snapshot or oracle parity tests",
+    "slow: tests excluded from the default check run",
+    "performance: report-only benchmarks excluded from the default check run",
+    "integration: tests requiring external fixtures or data",
+]
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+branch = true
+source = ["metriq"]
+omit = ["src/metriq/optional/numba.py"]
+
+[tool.coverage.report]
+fail_under = 99
+show_missing = true
+skip_covered = true
+exclude_lines = [
+    "if TYPE_CHECKING:",
+    "if __name__ == .__main__.:",
+    "# pragma: no cover",
+]
+
+[tool.coverage.xml]
+output = "coverage.xml"
+
+[tool.complexipy]
+paths = ["src", "tests"]
+max-complexity-allowed = 15
+
+[tool.poe]
+executor = { type = "virtualenv", location = ".venv" }
+
+[tool.poe.tasks]
+sync = "uv sync --all-extras"
+lint = "ruff check ."
+format = "ruff format ."
+format-check = "ruff format --check ."
+fix = "ruff check --fix . && ruff format ."
+typecheck = "ty check"
+test = "pytest -n auto -m 'not slow and not performance'"
+test-fast = "pytest --testmon --ignore=tests/performance"
+coverage = "pytest -n auto -m 'not slow and not performance' --cov=metriq --cov-report=term-missing --cov-report=xml"
+coverage-delta = "bash scripts/coverage_delta.sh"
+complexity = "complexipy"
+bench = "pytest -m performance -q -s"
+check = ["lint", "typecheck", "test"]
+full = ["check", "format-check", "complexity", "coverage", "coverage-delta", "bench"]

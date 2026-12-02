@@ -1,0 +1,254 @@
+"""Canonical function contract tests: methods, conversions, and drawdowns."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, cast
+
+import numpy as np
+import pandas as pd
+import pytest
+
+import metriq as fs
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+pytestmark = pytest.mark.unit
+
+
+def _method_cases() -> list[tuple[str, Callable[[fs.Prepared], float]]]:
+    """Return every scalar method paired with its canonical function."""
+    return [
+        ("cagr", lambda prepared: prepared.cagr()),
+        ("mean", lambda prepared: prepared.mean()),
+        ("volatility", lambda prepared: prepared.volatility()),
+        ("sharpe", lambda prepared: prepared.sharpe()),
+        ("sortino", lambda prepared: prepared.sortino()),
+        ("calmar", lambda prepared: prepared.calmar()),
+        ("max_drawdown", lambda prepared: prepared.max_drawdown()),
+        ("total_return", lambda prepared: prepared.total_return()),
+        ("skew", lambda prepared: prepared.skew()),
+        ("kurtosis", lambda prepared: prepared.kurtosis()),
+        ("best", lambda prepared: prepared.best()),
+        ("worst", lambda prepared: prepared.worst()),
+        ("win_rate", lambda prepared: prepared.win_rate()),
+        ("profit_factor", lambda prepared: prepared.profit_factor()),
+        ("var", lambda prepared: prepared.var()),
+        ("cvar", lambda prepared: prepared.cvar()),
+        ("downside_risk", lambda prepared: prepared.downside_risk()),
+        ("stability", lambda prepared: prepared.stability()),
+        ("evar", lambda prepared: prepared.evar()),
+        ("edar", lambda prepared: prepared.edar()),
+        ("dar", lambda prepared: prepared.dar()),
+        ("cdar", lambda prepared: prepared.cdar()),
+        ("gini", lambda prepared: prepared.gini()),
+        ("mad", lambda prepared: prepared.mad()),
+        ("entropic_risk", lambda prepared: prepared.entropic_risk()),
+        ("first_lower_partial_moment", lambda prepared: prepared.first_lower_partial_moment()),
+        ("fourth_lower_partial_moment", lambda prepared: prepared.fourth_lower_partial_moment()),
+        ("probabilistic_sharpe_ratio", lambda prepared: prepared.probabilistic_sharpe_ratio()),
+    ]
+
+
+@pytest.mark.parametrize(("name", "method"), _method_cases())
+def test_methods_equal_canonical_functions(
+    prepared: fs.Prepared,
+    name: str,
+    method: Callable[[fs.Prepared], float],
+) -> None:
+    """Convenience methods and canonical functions share one implementation."""
+    function = getattr(fs, name)
+    assert method(prepared) == function(prepared)
+
+
+@pytest.mark.parametrize(("name", "method"), _method_cases())
+def test_raw_functions_match_prepared_functions(
+    prices: np.ndarray,
+    dates: np.ndarray,
+    prepared: fs.Prepared,
+    name: str,
+    method: Callable[[fs.Prepared], float],
+) -> None:
+    """Canonical functions accept raw numpy data plus dates."""
+    function = getattr(fs, name)
+    assert function(prices, dates, kind="prices") == method(prepared)
+
+
+def test_all_metric_values_are_finite(prepared: fs.Prepared) -> None:
+    """The canonical fixture yields defined values for every scalar metric."""
+    values = prepared.metrics()
+    assert list(values) == list(fs.METRIC_NAMES)
+    assert all(np.isfinite(value) for value in values.values())
+
+
+def test_prepared_function_ignores_dates_and_rejects_conflicts(prepared: fs.Prepared) -> None:
+    """A prepared series keeps its own dates and kind."""
+    with pytest.raises(TypeError, match="dates must not be supplied"):
+        fs.cagr(prepared, dates=prepared.dates)
+    with pytest.raises(ValueError, match="conflicts with the prepared kind"):
+        fs.cagr(prepared, kind="returns")
+    assert fs.cagr(prepared, kind="prices") == prepared.cagr()
+    with pytest.raises(TypeError, match="name is fixed"):
+        fs.cagr(prepared, name="other")
+
+
+def test_function_annualization_override(prepared: fs.Prepared) -> None:
+    """An explicit annualization overrides the prepared fact."""
+    monthly = fs.volatility(prepared, annualization=12)
+    expected = fs.volatility(
+        fs.prepare(
+            prepared.values,
+            dates=prepared.dates,
+            kind=prepared.kind,
+            annualization=12,
+        )
+    )
+    assert monthly == expected
+    assert monthly != prepared.volatility()
+
+
+def test_function_rf_override(prices: np.ndarray, dates: np.ndarray) -> None:
+    """Prepared risk-free rates are the default; explicit rates override."""
+    with_rf = fs.prepare(prices, dates=dates, kind="prices", rf=0.02)
+    base = fs.prepare(prices, dates=dates, kind="prices")
+    assert with_rf.sharpe() == fs.sharpe(with_rf)
+    assert with_rf.sortino() == fs.sortino(with_rf)
+    assert with_rf.sharpe() != base.sharpe()
+    assert with_rf.sharpe(rf=0.0) == base.sharpe()
+    assert fs.sharpe(with_rf, rf=0.03) == fs.sharpe(
+        fs.prepare(prices, dates=dates, kind="prices", rf=0.03)
+    )
+
+
+def test_rf_series_is_subtracted_per_period(prices: np.ndarray, dates: np.ndarray) -> None:
+    """A per-period risk-free series is aligned positionally with returns."""
+    rf = np.linspace(0.0, 0.01, prices.size)
+    prepared = fs.prepare(prices, dates=dates, kind="prices", rf=rf)
+    excess = fs.to_excess_returns(prepared)
+    np.testing.assert_allclose(excess, prepared.returns - rf, equal_nan=True)
+    assert prepared.sharpe() == fs.sharpe(prepared)
+
+
+def test_annualize_false_returns_period_values(prepared: fs.Prepared) -> None:
+    """Non-annualized variants divide out the annualization factors."""
+    scale = np.sqrt(prepared.annualization)
+    assert prepared.volatility(annualize=False) * scale == pytest.approx(prepared.volatility())
+    assert prepared.mean(annualize=False) * prepared.annualization == pytest.approx(prepared.mean())
+
+
+def test_best_worst_win_rate_with_period_frequency(prepared: fs.Prepared) -> None:
+    """Period aggregation options reach the core unchanged."""
+    assert prepared.best(freq="month") == fs.best(prepared, freq="month")
+    assert prepared.worst(freq="month") == fs.worst(prepared, freq="month")
+    assert prepared.win_rate(freq="month") == fs.win_rate(prepared, freq="month")
+
+
+def test_compounded_total_return_for_returns() -> None:
+    """Return inputs can compound or sum their observations."""
+    returns = np.array([0.10, -0.05, 0.02])
+    dates = np.array(
+        ["2024-01-01", "2024-01-02", "2024-01-03"],
+        dtype="datetime64[ns]",
+    )
+    prepared = fs.prepare(returns, dates=dates, kind="returns")
+    assert prepared.total_return() == pytest.approx(np.prod(1.0 + returns) - 1.0)
+    assert prepared.total_return(compounded=False) == pytest.approx(0.07)
+
+
+def test_var_and_cvar_pass_parameters(prepared: fs.Prepared) -> None:
+    """Confidence and method options are forwarded to the core."""
+    assert prepared.var(confidence=0.99) == fs.var(prepared, confidence=0.99)
+    assert prepared.cvar(confidence=0.99, method="historical") == fs.cvar(
+        prepared, confidence=0.99, method="historical"
+    )
+
+
+def test_conversions_return_prepared_views(prepared: fs.Prepared) -> None:
+    """Official conversions return the prepared arrays unchanged."""
+    np.testing.assert_array_equal(fs.to_returns(prepared), prepared.returns)
+    np.testing.assert_array_equal(fs.to_prices(prepared), prepared.prices)
+
+
+def test_excess_conversion_handles_scalar_and_drop_first(
+    prices: np.ndarray, dates: np.ndarray
+) -> None:
+    """Scalar risk-free rates are deannualized and drop_first masks the first row."""
+    prepared = fs.prepare(prices, dates=dates, kind="prices", rf=0.02)
+    rate = (1.0 + 0.02) ** (1.0 / prepared.annualization) - 1.0
+    expected = prepared.returns - rate
+    np.testing.assert_allclose(fs.to_excess_returns(prepared), expected, equal_nan=True)
+    dropped = fs.to_excess_returns(prepared, drop_first=True)
+    assert np.isnan(dropped[0])
+    np.testing.assert_allclose(dropped[1:], expected[1:], equal_nan=True)
+
+
+def test_drawdown_structure(prepared: fs.Prepared) -> None:
+    """Drawdown exposes aligned series, episodes, details, and max drawdown."""
+    result = prepared.drawdown()
+    assert isinstance(result, fs.Drawdown)
+    assert result.series.size == prepared.n_obs
+    np.testing.assert_array_equal(result.dates, prepared.dates)
+    np.testing.assert_allclose(result.series, fs.drawdown(prepared).series)
+    observed = result.series[~np.isnan(result.series)]
+    assert result.max_drawdown == float(observed.min())
+    assert result.max_drawdown == prepared.max_drawdown()
+    assert len(result) == len(result.episodes)
+    assert len(result.details) == len(result.episodes)
+    assert result.episodes.start.size == len(result)
+    assert result.episodes.valley.size == len(result)
+    assert result.episodes.end.size == len(result)
+    assert result.episodes.length.size == len(result)
+    for detail in result.details:
+        assert detail.start <= detail.valley <= detail.end
+        assert detail.length_days >= 0
+        assert detail.length == detail.length_days
+        assert detail.depth <= 0
+        assert detail.clean_depth is None
+
+
+def test_drawdown_clean_depth_and_explicit_policies() -> None:
+    """Episode policies and the explicit baseline expose their documented columns."""
+    returns = np.array([-0.10, 0.05, -0.02, 0.03])
+    dates = np.array(
+        ["2024-01-01", "2024-01-02", "2024-01-03", "2024-01-04"],
+        dtype="datetime64[ns]",
+    )
+    prepared = fs.prepare(returns, dates=dates, kind="returns")
+    running_max = prepared.drawdown(include_clean_depth=True)
+    explicit = prepared.drawdown(baseline="explicit", episode_policy="underwater")
+    assert running_max.max_drawdown > -0.10
+    assert explicit.max_drawdown == pytest.approx(-0.10)
+    assert fs.max_drawdown(prepared, baseline="explicit") == pytest.approx(-0.10)
+    assert all(detail.clean_depth is not None for detail in running_max.details)
+
+
+def test_drawdown_without_episodes() -> None:
+    """A monotonically rising series has no episodes and zero drawdown."""
+    prices = np.array([100.0, 101.0, 102.0])
+    dates = np.array(
+        ["2024-01-01", "2024-01-02", "2024-01-03"],
+        dtype="datetime64[ns]",
+    )
+    prepared = fs.prepare(prices, dates=dates, kind="prices")
+    result = prepared.drawdown()
+    assert len(result) == 0
+    assert result.details == ()
+    assert result.max_drawdown == 0.0
+
+
+def test_metrics_requires_prepared() -> None:
+    """The lazy namespace is only defined for prepared input."""
+    with pytest.raises(TypeError, match="requires a Prepared instance"):
+        fs.metrics(cast("fs.Prepared", [1.0, 2.0]))
+
+
+def test_functions_accept_pandas_series_directly() -> None:
+    """Raw pandas Series input reaches prepare's lazy boundary."""
+    series = pd.Series(
+        [100.0, 101.0, 99.0, 103.0],
+        index=pd.date_range("2024-01-01", periods=4),
+        name="NAV",
+    )
+    prepared = fs.prepare(series)
+    assert fs.cagr(series) == prepared.cagr()
+    assert fs.volatility(series) == prepared.volatility()

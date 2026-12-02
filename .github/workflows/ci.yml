@@ -1,0 +1,116 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: lint, types, format, complexity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.13.10"
+          enable-cache: true
+      - name: Install Python
+        run: uv python install 3.12
+      - name: Sync dependencies
+        run: uv sync --python 3.12 --locked --all-extras
+      - name: Lint
+        run: uv run --python 3.12 poe lint
+      - name: Typecheck
+        run: uv run --python 3.12 poe typecheck
+      - name: Format check
+        run: uv run --python 3.12 poe format-check
+      - name: Complexity
+        run: uv run --python 3.12 poe complexity
+
+  test:
+    name: test Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.13.10"
+          enable-cache: true
+      - name: Install Python
+        run: uv python install ${{ matrix.python-version }}
+      - name: Sync dependencies
+        run: uv sync --python ${{ matrix.python-version }} --locked --all-extras
+      - name: Test
+        run: uv run --python ${{ matrix.python-version }} poe test
+
+  coverage:
+    name: coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.13.10"
+          enable-cache: true
+      - name: Install Python
+        run: uv python install 3.12
+      - name: Sync dependencies
+        run: uv sync --python 3.12 --locked --all-extras
+      - name: Fetch base branch and release tags
+        run: |
+          git fetch origin main:refs/remotes/origin/main
+          git fetch --tags --force
+      - name: Coverage
+        run: uv run --python 3.12 poe coverage
+      - name: Changed-line coverage
+        run: uv run --python 3.12 poe coverage-delta
+
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.13.10"
+          enable-cache: true
+      - name: Install Python
+        run: uv python install 3.12
+      - name: Build distributions
+        run: uv build
+      - name: Check PyPI metadata
+        run: uvx twine check dist/*
+      - name: Install and smoke-test the wheel
+        run: |
+          uv venv --python 3.12 /tmp/metriq-wheel
+          wheel="$(ls dist/metriq-*.whl)"
+          uv pip install --python /tmp/metriq-wheel/bin/python "${wheel}[pandas]"
+          /tmp/metriq-wheel/bin/python - <<'PY'
+          import numpy as np
+
+          import metriq as fs
+
+          dates = np.array(["2024-01-01", "2024-01-02", "2024-01-03"], dtype="datetime64[ns]")
+          prepared = fs.prepare([100.0, 101.0, 99.0], dates=dates, kind="prices")
+          assert prepared.cagr() < 0
+          print(fs.__version__)
+          PY
+      - name: Upload distributions
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/

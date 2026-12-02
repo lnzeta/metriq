@@ -1,0 +1,38 @@
+# Virtual environments
+.venv/
+venv/
+
+# Python caches and bytecode
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+.ty_cache/
+.mypy_cache/
+.hypothesis/
+.testmon/
+.testmondata
+.complexipy_cache/
+
+# Coverage and test reports
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+junit*.xml
+.benchmarks/
+
+# Build artifacts
+build/
+dist/
+*.whl
+*.tar.gz
+
+# Editor and OS noise
+.vscode/
+.idea/
+.DS_Store
