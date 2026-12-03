@@ -1,6 +1,6 @@
 [project]
 name = "metriq"
-version = "0.1.1"
+version = "0.1.2"
 description = "Fast, numpy-first financial performance statistics with strict validation and optional compatibility adapters."
 readme = "README.md"
 license = "AGPL-3.0-only"
@@ -159,11 +159,12 @@ format-check = "ruff format --check ."
 fix = "ruff check --fix . && ruff format ."
 typecheck = "ty check"
 test = "pytest -n auto -m 'not slow and not performance'"
-test-fast = "pytest --testmon --ignore=tests/performance"
-coverage = "pytest -n auto -m 'not slow and not performance' --cov=metriq --cov-report=term-missing --cov-report=xml"
+test-fast = "pytest --testmon -m 'not slow and not performance'"
+coverage = "pytest -n auto -m 'not performance' --cov=metriq --cov-report=term-missing --cov-report=xml"
 coverage-delta = "diff-cover coverage.xml --fail-under=100"
 complexity = "complexipy"
 bench = "pytest -m performance -q -s"
 profile-tests = "pyinstrument -i 0.01 -m pytest -q -n 0 -m 'not performance'"
-check = ["lint", "typecheck", "test"]
-full = ["check", "format-check", "complexity", "coverage", "coverage-delta", "bench"]
+static = ["lint", "format-check", "typecheck", "complexity"]
+check = ["static", "test"]
+full = ["static", "coverage", "coverage-delta", "bench"]

@@ -26,14 +26,8 @@ jobs:
         run: uv python install 3.12
       - name: Sync dependencies
         run: uv sync --python 3.12 --locked --all-extras
-      - name: Lint
-        run: uv run --python 3.12 poe lint
-      - name: Typecheck
-        run: uv run --python 3.12 poe typecheck
-      - name: Format check
-        run: uv run --python 3.12 poe format-check
-      - name: Complexity
-        run: uv run --python 3.12 poe complexity
+      - name: Static checks
+        run: uv run --python 3.12 poe static
 
   test:
     name: test Python ${{ matrix.python-version }}
