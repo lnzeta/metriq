@@ -97,8 +97,21 @@ fs.up_capture(prepared, benchmark)
 fs.down_capture(prepared, benchmark)
 fs.up_down_capture(prepared, benchmark)
 fs.batting_average(prepared, benchmark)
-fs.excess_sharpe(prepared, benchmark)
+fs.information_ratio(prepared, benchmark)
+fs.annualized_information_ratio(prepared, benchmark)
 fs.alpha_beta(prepared, benchmark)
+fs.alpha(prepared, benchmark)
+fs.beta(prepared, benchmark)
+fs.correlation(prepared, benchmark)
+fs.r_squared(prepared, benchmark)
+fs.treynor_ratio(prepared, benchmark)
+fs.up_alpha_beta(prepared, benchmark)
+fs.down_alpha_beta(prepared, benchmark)
+fs.beta_fragility_heuristic(prepared, benchmark)
+
+benchmark_metrics = prepared.compare(benchmark)
+benchmark_metrics.alpha
+benchmark_metrics.annualized_information_ratio
 
 fs.rolling_sharpe(prepared, 60)
 fs.rolling_sortino(prepared, 60)

@@ -45,13 +45,89 @@ def test_benchmark_functions_accept_raw_and_prepared() -> None:
     alpha, beta = fs.alpha_beta(prepared, benchmark_prepared)
     assert np.isfinite(alpha)
     assert np.isfinite(beta)
-    assert fs.excess_sharpe(prepared, benchmark_prepared) == pytest.approx(
+    assert fs.information_ratio(prepared, benchmark_prepared) == pytest.approx(
         float(np.mean(returns - benchmark) / np.std(returns - benchmark, ddof=1))
     )
     batting = fs.batting_average(prepared, benchmark_prepared)
     assert 0.0 <= batting.overall <= 1.0
     assert 0.0 <= batting.up_market <= 1.0
     assert 0.0 <= batting.down_market <= 1.0
+
+
+def test_benchmark_metrics_namespace_matches_functions() -> None:
+    """BenchmarkMetrics aligns once and delegates to the canonical functions."""
+    returns = _returns()
+    benchmark = _benchmark()
+    dates = _dates(returns.size)
+    prepared = fs.prepare(returns, dates=dates, kind="returns")
+    benchmark_prepared = fs.prepare(benchmark, dates=dates, kind="returns")
+    metrics = prepared.compare(benchmark_prepared)
+
+    assert metrics.alpha_beta == pytest.approx(fs.alpha_beta(prepared, benchmark_prepared))
+    assert metrics.alpha == pytest.approx(fs.alpha(prepared, benchmark_prepared))
+    assert metrics.beta == pytest.approx(fs.beta(prepared, benchmark_prepared))
+    assert metrics.correlation == pytest.approx(fs.correlation(prepared, benchmark_prepared))
+    assert metrics.r_squared == pytest.approx(fs.r_squared(prepared, benchmark_prepared))
+    assert metrics.information_ratio == pytest.approx(
+        fs.information_ratio(prepared, benchmark_prepared)
+    )
+    assert metrics.annualized_information_ratio == pytest.approx(
+        fs.annualized_information_ratio(prepared, benchmark_prepared)
+    )
+    assert metrics.treynor_ratio == pytest.approx(fs.treynor_ratio(prepared, benchmark_prepared))
+    assert metrics.up_alpha_beta == pytest.approx(fs.up_alpha_beta(prepared, benchmark_prepared))
+    assert metrics.down_alpha_beta == pytest.approx(
+        fs.down_alpha_beta(prepared, benchmark_prepared)
+    )
+    assert metrics.beta_fragility_heuristic == pytest.approx(
+        fs.beta_fragility_heuristic(prepared, benchmark_prepared)
+    )
+    assert metrics.capture == pytest.approx(fs.capture(prepared, benchmark_prepared))
+    assert metrics.up_capture == pytest.approx(fs.up_capture(prepared, benchmark_prepared))
+    assert metrics.down_capture == pytest.approx(fs.down_capture(prepared, benchmark_prepared))
+    assert metrics.up_down_capture == pytest.approx(
+        fs.up_down_capture(prepared, benchmark_prepared)
+    )
+    assert metrics.batting_average == fs.batting_average(prepared, benchmark_prepared)
+
+
+def test_benchmark_metrics_accepts_raw_benchmark() -> None:
+    """A raw benchmark falls back to the strategy dates."""
+    returns = _returns()
+    benchmark = _benchmark()
+    dates = _dates(returns.size)
+    prepared = fs.prepare(returns, dates=dates, kind="returns")
+    metrics = prepared.compare(benchmark)
+    assert np.isfinite(metrics.correlation)
+
+
+def test_benchmark_metrics_accepts_explicit_benchmark_dates() -> None:
+    """Explicit benchmark dates are passed to prepare."""
+    returns = _returns()
+    benchmark = _benchmark()
+    dates = _dates(returns.size)
+    prepared = fs.prepare(returns, dates=dates, kind="returns")
+    metrics = prepared.compare(benchmark, benchmark_dates=dates, benchmark_kind="returns")
+    assert np.isfinite(metrics.correlation)
+
+
+def test_benchmark_metrics_reraises_unrelated_prepare_errors() -> None:
+    """An empty benchmark is rejected instead of silently aligned."""
+    prepared = fs.prepare(_returns(), dates=_dates(300), kind="returns")
+    with pytest.raises(ValueError, match="empty"):
+        prepared.compare(np.array([]))
+
+
+def test_benchmark_metrics_reject_series_rf() -> None:
+    """Benchmark alpha requires a scalar risk-free rate."""
+    returns = _returns()
+    benchmark = _benchmark()
+    dates = _dates(returns.size)
+    rf = np.full(returns.size, 0.01)
+    prepared = fs.prepare(returns, dates=dates, kind="returns", rf=rf)
+    benchmark_prepared = fs.prepare(benchmark, dates=dates, kind="returns")
+    with pytest.raises(TypeError, match="scalar risk-free"):
+        _ = prepared.compare(benchmark_prepared).alpha
 
 
 def test_benchmark_alignment_uses_common_dates() -> None:
@@ -140,7 +216,7 @@ def test_benchmark_functions_require_matching_lengths() -> None:
     """A raw benchmark whose values and dates disagree is rejected."""
     prepared = fs.prepare(_returns(), dates=_dates(300), kind="returns")
     with pytest.raises(ValueError, match="length"):
-        fs.excess_sharpe(prepared, _benchmark(200), benchmark_dates=_dates(300))
+        fs.information_ratio(prepared, _benchmark(200), benchmark_dates=_dates(300))
 
 
 def test_rolling_api_alignment_and_warmup() -> None:

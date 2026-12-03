@@ -334,7 +334,7 @@ def batting_average(
     return core_benchmark.batting_average(values, bench)
 
 
-def excess_sharpe(
+def information_ratio(
     data: object,
     benchmark: object,
     dates: object | None = None,
@@ -344,7 +344,7 @@ def excess_sharpe(
     benchmark_dates: object | None = None,
     benchmark_kind: str = "returns",
 ) -> float:
-    """Return the per-period mean active return over its sample deviation."""
+    """Return the per-period information ratio."""
     values, bench, _ = _aligned_benchmark(
         data,
         dates,
@@ -355,7 +355,81 @@ def excess_sharpe(
         name=name,
         benchmark_kind=benchmark_kind,
     )
-    return core_benchmark.excess_sharpe(values, bench)
+    return core_metrics.information_ratio(values, bench)
+
+
+def annualized_information_ratio(
+    data: object,
+    benchmark: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    benchmark_dates: object | None = None,
+    benchmark_kind: str = "returns",
+) -> float:
+    """Return the annualized information ratio."""
+    values, bench, prepared = _aligned_benchmark(
+        data,
+        dates,
+        benchmark,
+        benchmark_dates,
+        kind=kind,
+        annualization=annualization,
+        name=name,
+        benchmark_kind=benchmark_kind,
+    )
+    ratio = core_metrics.information_ratio(values, bench)
+    return ratio * float(np.sqrt(prepared.annualization))
+
+
+def correlation(
+    data: object,
+    benchmark: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    name: str | None = None,
+    benchmark_dates: object | None = None,
+    benchmark_kind: str = "returns",
+) -> float:
+    """Return the Pearson correlation with a benchmark."""
+    values, bench, _ = _aligned_benchmark(
+        data,
+        dates,
+        benchmark,
+        benchmark_dates,
+        kind=kind,
+        annualization=None,
+        name=name,
+        benchmark_kind=benchmark_kind,
+    )
+    return core_metrics.correlation(values, bench)
+
+
+def r_squared(
+    data: object,
+    benchmark: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    name: str | None = None,
+    benchmark_dates: object | None = None,
+    benchmark_kind: str = "returns",
+) -> float:
+    """Return the coefficient of determination against a benchmark."""
+    values, bench, _ = _aligned_benchmark(
+        data,
+        dates,
+        benchmark,
+        benchmark_dates,
+        kind=kind,
+        annualization=None,
+        name=name,
+        benchmark_kind=benchmark_kind,
+    )
+    return core_metrics.r_squared(values, bench)
 
 
 def alpha_beta(
@@ -368,7 +442,7 @@ def alpha_beta(
     name: str | None = None,
     benchmark_dates: object | None = None,
     benchmark_kind: str = "returns",
-    risk_free: float = 0.0,
+    risk_free: float | None = None,
     ddof: int = 0,
     alpha_basis: core_benchmark.AlphaBasis = "geometric",
 ) -> tuple[float, float]:
@@ -386,11 +460,208 @@ def alpha_beta(
     return core_benchmark.alpha_beta(
         values,
         bench,
-        risk_free=risk_free,
+        risk_free=_scalar_rf(prepared, risk_free),
         annualization=prepared.annualization,
         ddof=ddof,
         alpha_basis=alpha_basis,
     )
+
+
+def alpha(
+    data: object,
+    benchmark: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    benchmark_dates: object | None = None,
+    benchmark_kind: str = "returns",
+    risk_free: float | None = None,
+    ddof: int = 0,
+    alpha_basis: core_benchmark.AlphaBasis = "geometric",
+) -> float:
+    """Return annualized alpha against a benchmark."""
+    values, bench, prepared = _aligned_benchmark(
+        data,
+        dates,
+        benchmark,
+        benchmark_dates,
+        kind=kind,
+        annualization=annualization,
+        name=name,
+        benchmark_kind=benchmark_kind,
+    )
+    alpha_value, _ = core_benchmark.alpha_beta(
+        values,
+        bench,
+        risk_free=_scalar_rf(prepared, risk_free),
+        annualization=prepared.annualization,
+        ddof=ddof,
+        alpha_basis=alpha_basis,
+    )
+    return alpha_value
+
+
+def beta(
+    data: object,
+    benchmark: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    benchmark_dates: object | None = None,
+    benchmark_kind: str = "returns",
+    risk_free: float | None = None,
+    ddof: int = 0,
+    alpha_basis: core_benchmark.AlphaBasis = "geometric",
+) -> float:
+    """Return benchmark beta."""
+    values, bench, prepared = _aligned_benchmark(
+        data,
+        dates,
+        benchmark,
+        benchmark_dates,
+        kind=kind,
+        annualization=annualization,
+        name=name,
+        benchmark_kind=benchmark_kind,
+    )
+    _, beta_value = core_benchmark.alpha_beta(
+        values,
+        bench,
+        risk_free=_scalar_rf(prepared, risk_free),
+        annualization=prepared.annualization,
+        ddof=ddof,
+        alpha_basis=alpha_basis,
+    )
+    return beta_value
+
+
+def treynor_ratio(
+    data: object,
+    benchmark: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    benchmark_dates: object | None = None,
+    benchmark_kind: str = "returns",
+    risk_free: float | None = None,
+) -> float:
+    """Return the Treynor ratio against a benchmark."""
+    values, bench, prepared = _aligned_benchmark(
+        data,
+        dates,
+        benchmark,
+        benchmark_dates,
+        kind=kind,
+        annualization=annualization,
+        name=name,
+        benchmark_kind=benchmark_kind,
+    )
+    return core_metrics.treynor_ratio(
+        values,
+        bench,
+        _scalar_rf(prepared, risk_free),
+        annualization=prepared.annualization,
+    )
+
+
+def up_alpha_beta(
+    data: object,
+    benchmark: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    benchmark_dates: object | None = None,
+    benchmark_kind: str = "returns",
+    risk_free: float | None = None,
+    ddof: int = 0,
+    alpha_basis: core_benchmark.AlphaBasis = "geometric",
+) -> tuple[float, float]:
+    """Return alpha and beta in non-negative benchmark periods."""
+    values, bench, prepared = _aligned_benchmark(
+        data,
+        dates,
+        benchmark,
+        benchmark_dates,
+        kind=kind,
+        annualization=annualization,
+        name=name,
+        benchmark_kind=benchmark_kind,
+    )
+    return core_benchmark.up_alpha_beta(
+        values,
+        bench,
+        risk_free=_scalar_rf(prepared, risk_free),
+        annualization=prepared.annualization,
+        ddof=ddof,
+        alpha_basis=alpha_basis,
+    )
+
+
+def down_alpha_beta(
+    data: object,
+    benchmark: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    benchmark_dates: object | None = None,
+    benchmark_kind: str = "returns",
+    risk_free: float | None = None,
+    ddof: int = 0,
+    alpha_basis: core_benchmark.AlphaBasis = "geometric",
+) -> tuple[float, float]:
+    """Return alpha and beta in negative benchmark periods."""
+    values, bench, prepared = _aligned_benchmark(
+        data,
+        dates,
+        benchmark,
+        benchmark_dates,
+        kind=kind,
+        annualization=annualization,
+        name=name,
+        benchmark_kind=benchmark_kind,
+    )
+    return core_benchmark.down_alpha_beta(
+        values,
+        bench,
+        risk_free=_scalar_rf(prepared, risk_free),
+        annualization=prepared.annualization,
+        ddof=ddof,
+        alpha_basis=alpha_basis,
+    )
+
+
+def beta_fragility_heuristic(
+    data: object,
+    benchmark: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    name: str | None = None,
+    benchmark_dates: object | None = None,
+    benchmark_kind: str = "returns",
+) -> float:
+    """Return the beta-fragility heuristic."""
+    values, bench, _ = _aligned_benchmark(
+        data,
+        dates,
+        benchmark,
+        benchmark_dates,
+        kind=kind,
+        annualization=None,
+        name=name,
+        benchmark_kind=benchmark_kind,
+    )
+    return core_benchmark.beta_fragility_heuristic(values, bench)
 
 
 def _risk_drawdowns(

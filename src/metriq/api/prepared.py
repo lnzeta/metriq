@@ -25,6 +25,7 @@ from metriq.core.types import (
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
+    from metriq.api.benchmark import BenchmarkMetrics
     from metriq.api.drawdown import Drawdown
     from metriq.core.dates import Frequency
     from metriq.core.drawdown import BaselinePolicy, EpisodePolicy
@@ -726,6 +727,38 @@ class Prepared:
             risk_free=risk_free,
             null_sharpe=null_sharpe,
         )
+
+    def compare(
+        self,
+        benchmark: object,
+        *,
+        benchmark_dates: object | None = None,
+        benchmark_kind: str = "returns",
+    ) -> BenchmarkMetrics:
+        """Return a benchmark-relative metric namespace aligned on common dates."""
+        from metriq.api.benchmark import BenchmarkMetrics  # noqa: PLC0415
+        from metriq.api.prepare import prepare  # noqa: PLC0415
+
+        if isinstance(benchmark, Prepared):
+            benchmark_prepared = benchmark
+        elif benchmark_dates is None:
+            try:
+                benchmark_prepared = prepare(benchmark, kind=benchmark_kind)
+            except ValueError as exc:
+                if "dates are required" not in str(exc):
+                    raise
+                benchmark_prepared = prepare(
+                    benchmark,
+                    dates=self.dates,
+                    kind=benchmark_kind,
+                )
+        else:
+            benchmark_prepared = prepare(
+                benchmark,
+                dates=benchmark_dates,
+                kind=benchmark_kind,
+            )
+        return BenchmarkMetrics(self, benchmark_prepared)
 
     def metrics(self, names: Iterable[str] | None = None) -> dict[str, float]:
         """Return scalar metrics as a mapping in the requested order."""
