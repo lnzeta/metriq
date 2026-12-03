@@ -214,4 +214,5 @@ ADAPTER_ONLY_CORE_METRICS: dict[str, str] = {
 
 INTERNAL_CORE_METRICS: dict[str, str] = {
     "annualized_total": "scalar annualization helper",
+    "max_drawdown_rows": "row-wise drawdown helper for the batch kernel",
 }
