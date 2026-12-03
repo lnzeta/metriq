@@ -274,7 +274,8 @@ uv run poe full          # check + format-check + complexity + coverage + delta 
 
 Other tasks: `format`, `format-check`, `fix`, `test-fast` (pytest-testmon),
 `complexity` (complexipy), `coverage`, `coverage-delta` (diff-cover against
-`origin/main`), and `bench`.
+`origin/main`), `bench`, and `profile-tests` (pyinstrument over the test suite,
+including slow tests but excluding performance benchmarks).
 
 `bench` runs report-only performance comparisons on deterministic synthetic
 data and prints medians plus environment versions; it enforces no timing
