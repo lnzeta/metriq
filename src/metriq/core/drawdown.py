@@ -23,7 +23,14 @@ from typing import Literal
 import numpy as np
 
 from metriq.core.returns import looks_like_returns, to_prices
-from metriq.core.types import DateArray, FloatArray, IntArray, as_datetime64_ns, as_float64_1d
+from metriq.core.types import (
+    DateArray,
+    FloatArray,
+    IntArray,
+    as_datetime64_ns,
+    as_float64_1d,
+    as_float64_2d,
+)
 
 type BaselinePolicy = Literal["running_max", "explicit"]
 type EpisodePolicy = Literal["recovery", "underwater"]
@@ -59,6 +66,13 @@ def _back_forward_fill(values: FloatArray) -> FloatArray:
         observed = np.flatnonzero(~np.isnan(filled))
         filled[: observed[0]] = filled[observed[0]]
     return filled
+
+
+def _forward_filled_rows(values: FloatArray) -> FloatArray:
+    """Carry the last observed value forward within every row."""
+    positions = np.where(np.isnan(values), 0, np.arange(values.shape[1], dtype=np.intp))
+    np.maximum.accumulate(positions, axis=1, out=positions)
+    return np.take_along_axis(values, positions, axis=1)
 
 
 def drawdown_series(
@@ -99,6 +113,64 @@ def drawdown_series(
     result[~np.isfinite(result)] = 0.0
     result[result == 0] = 0.0
     return result
+
+
+def max_drawdown_rows(
+    prices: object,
+    *,
+    baseline: BaselinePolicy = "running_max",
+    from_returns: bool = False,
+) -> FloatArray:
+    """Return the maximum drawdown of every row of a price matrix.
+
+    Equivalent to calling :func:`max_drawdown` for each row, without a
+    per-row Python loop.  Missing prices are forward-filled per row, matching
+    the single-series policy.
+
+    Args:
+        prices: ``(n_series, n_obs)`` price levels.
+        baseline: ``"running_max"`` or ``"explicit"`` baseline policy.
+        from_returns: Whether ``prices`` was rebuilt from returns.
+
+    Returns:
+        One maximum drawdown per row; NaN where a row has no observations.
+
+    Raises:
+        ValueError: If ``baseline`` is unsupported or the matrix is invalid.
+    """
+    policy = _as_baseline(baseline)
+    values = as_float64_2d(prices, name="prices")
+    if policy == "running_max":
+        drawdown = _running_max_rows(values)
+    else:
+        drawdown = _explicit_rows(values, from_returns=from_returns)
+    return np.fmin.reduce(drawdown, axis=1)
+
+
+def _running_max_rows(values: FloatArray) -> FloatArray:
+    """Return the running-max drawdown series of every row."""
+    if bool(np.isnan(values).any()):
+        values = _forward_filled_rows(values)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return values / np.fmax.accumulate(values, axis=1) - 1.0
+
+
+def _explicit_rows(values: FloatArray, *, from_returns: bool) -> FloatArray:
+    """Return the explicit-baseline drawdown series of every row."""
+    first = np.argmax(~np.isnan(values), axis=1)
+    first_values = values[np.arange(values.shape[0]), first]
+    filled = _forward_filled_rows(values)
+    leading = np.arange(values.shape[1]) < first[:, None]
+    if bool(leading.any()):
+        filled[leading] = np.broadcast_to(first_values[:, None], filled.shape)[leading]
+    baseline = np.ones(values.shape[0], dtype=np.float64) if from_returns else first_values
+    peaks = np.maximum.accumulate(filled, axis=1)
+    np.maximum(baseline[:, None], peaks, out=peaks)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        drawdown = filled / peaks - 1.0
+    drawdown[~np.isfinite(drawdown)] = 0.0
+    drawdown[drawdown == 0.0] = 0.0
+    return drawdown
 
 
 @dataclass(frozen=True, slots=True, eq=False)

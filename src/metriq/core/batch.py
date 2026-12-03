@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from metriq.core.drawdown import BaselinePolicy, drawdown_series
+from metriq.core.drawdown import BaselinePolicy, max_drawdown_rows
 from metriq.core.types import (
     DateArray,
     FloatArray,
@@ -90,9 +90,10 @@ def _row_skew(values: FloatArray, mask: np.ndarray) -> FloatArray:
     """Return pandas-compatible row skewness."""
     count = _row_count(mask)
     mean = _row_mean(values, mask)
-    deviations = np.where(mask, values - mean[:, None], 0.0)
-    second = _zero_out_fperr((deviations**2).sum(axis=1))
-    third = _zero_out_fperr((deviations**3).sum(axis=1))
+    deviations = values - mean[:, None]
+    deviations[~mask] = 0.0
+    second = _zero_out_fperr(np.einsum("ij,ij->i", deviations, deviations))
+    third = _zero_out_fperr(np.einsum("ij,ij,ij->i", deviations, deviations, deviations))
     result = np.full(values.shape[0], np.nan, dtype=np.float64)
     valid = count >= 3  # noqa: PLR2004
     coefficient = np.zeros_like(count)
@@ -108,9 +109,12 @@ def _row_kurtosis(values: FloatArray, mask: np.ndarray) -> FloatArray:
     """Return pandas-compatible row excess kurtosis."""
     count = _row_count(mask)
     mean = _row_mean(values, mask)
-    deviations = np.where(mask, values - mean[:, None], 0.0)
-    second = _zero_out_fperr((deviations**2).sum(axis=1))
-    fourth = _zero_out_fperr((deviations**4).sum(axis=1))
+    deviations = values - mean[:, None]
+    deviations[~mask] = 0.0
+    second = _zero_out_fperr(np.einsum("ij,ij->i", deviations, deviations))
+    fourth = _zero_out_fperr(
+        np.einsum("ij,ij,ij,ij->i", deviations, deviations, deviations, deviations)
+    )
     result = np.full(values.shape[0], np.nan, dtype=np.float64)
     valid = count >= 4  # noqa: PLR2004
     numerator = count * (count + 1.0) * (count - 1.0) * fourth
@@ -229,15 +233,11 @@ def _compute(
         annualization=annualization,
         cagr_basis=cagr_basis,
     )
-    maximum_drawdown = np.empty(returns.shape[0], dtype=np.float64)
-    for row in range(prices.shape[0]):
-        series = drawdown_series(
-            prices[row],
-            baseline=drawdown_baseline,
-            from_returns=kind == "returns",
-        )
-        observed = series[~np.isnan(series)]
-        maximum_drawdown[row] = float(observed.min()) if observed.size else np.nan
+    maximum_drawdown = max_drawdown_rows(
+        prices,
+        baseline=drawdown_baseline,
+        from_returns=kind == "returns",
+    )
     with np.errstate(invalid="ignore", divide="ignore"):
         calmar = growth_rate / np.abs(maximum_drawdown)
     return {

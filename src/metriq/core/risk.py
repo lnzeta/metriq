@@ -20,6 +20,7 @@ type ScalarMetric = Callable[[FloatArray, FloatArray | None], float]
 
 _ENTROPIC_BETA = 0.95
 _EVAR_MAX_LOG_INVERSE_TEMPERATURE = 700.0
+_EVAR_MAX_ITERATIONS = 200
 _EVAR_TOLERANCE = 1e-12
 _ROOT_TOLERANCE = 1e-14
 _MIN_GINI_OBSERVATIONS = 2
@@ -297,8 +298,8 @@ def _evar_objective(
     losses: FloatArray,
     log_weights: FloatArray,
     log_tail: float,
-) -> tuple[float, float]:
-    """Evaluate the standardized EVaR objective and its derivative sign.
+) -> tuple[float, float, float]:
+    """Evaluate the standardized EVaR objective and its derivatives.
 
     Args:
         log_inverse_temperature: Logarithm of the positive scale ``t = 1/theta``.
@@ -307,18 +308,21 @@ def _evar_objective(
         log_tail: Logarithm of ``1 - beta``.
 
     Returns:
-        The objective value and a value with the sign of its derivative.
+        The objective value, a value with the sign of its derivative, and the
+        non-negative derivative of that value.
     """
     inverse_temperature = math.exp(log_inverse_temperature)
-    with np.errstate(over="ignore", invalid="ignore"):
-        scaled_losses = inverse_temperature * losses
-        log_average = _logsumexp(log_weights + scaled_losses)
-        objective = (log_average - log_tail) / inverse_temperature
-        tilted = np.exp(log_weights + scaled_losses - log_average)
-        weighted = np.zeros_like(tilted)
-        np.multiply(tilted, scaled_losses, out=weighted, where=np.isfinite(scaled_losses))
-    gradient = float(weighted.sum()) - log_average + log_tail
-    return float(objective), gradient
+    scaled_losses = inverse_temperature * losses
+    with np.errstate(over="ignore", invalid="ignore", under="ignore"):
+        weights = np.exp(log_weights + scaled_losses)
+        total = float(weights.sum())
+        log_average = math.log(total)
+        tilted = weights / total
+        first_moment = float(tilted @ scaled_losses)
+        second_moment = float(tilted @ (scaled_losses * scaled_losses))
+    objective = (log_average - log_tail) / inverse_temperature
+    gradient = first_moment - log_average + log_tail
+    return float(objective), gradient, second_moment - first_moment * first_moment
 
 
 def _scaled_evar(
@@ -350,16 +354,38 @@ def _scaled_evar(
             return 0.0
     if _evar_objective(lower, losses, log_weights, log_tail)[1] >= 0.0:
         return _evar_objective(lower, losses, log_weights, log_tail)[0]
-    low, high = lower, upper
-    for _ in range(200):
-        middle = 0.5 * (low + high)
-        if _evar_objective(middle, losses, log_weights, log_tail)[1] > 0.0:
+    return _evar_stationary(lower, upper, losses, log_weights, log_tail)
+
+
+def _evar_stationary(
+    low: float,
+    high: float,
+    losses: FloatArray,
+    log_weights: FloatArray,
+    log_tail: float,
+) -> float:
+    """Return the EVaR objective at the bracketed stationary point.
+
+    Bracket-safe Newton steps converge faster than plain bisection while
+    keeping the search inside the known sign-change interval.
+    """
+    middle = 0.5 * (low + high)
+    iterations = 0
+    while True:
+        value, gradient, curvature = _evar_objective(middle, losses, log_weights, log_tail)
+        if gradient > 0.0:
             high = middle
         else:
             low = middle
-        if high - low <= _ROOT_TOLERANCE * max(1.0, abs(middle)):
-            break
-    return _evar_objective(0.5 * (low + high), losses, log_weights, log_tail)[0]
+        if (
+            gradient == 0.0
+            or high - low <= _ROOT_TOLERANCE * max(1.0, abs(middle))
+            or iterations >= _EVAR_MAX_ITERATIONS
+        ):
+            return value
+        iterations += 1
+        candidate = middle - gradient / curvature if curvature > 0.0 else middle
+        middle = candidate if low < candidate < high else 0.5 * (low + high)
 
 
 def _evar_1d(

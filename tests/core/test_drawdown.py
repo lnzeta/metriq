@@ -16,6 +16,7 @@ from metriq.core.drawdown import (
     drawdown_result,
     drawdown_series,
     max_drawdown,
+    max_drawdown_rows,
 )
 
 pytestmark = pytest.mark.unit
@@ -62,6 +63,24 @@ def test_drawdown_series_rejects_invalid_baseline() -> None:
     """Baseline policies are explicit and validated."""
     with pytest.raises(ValueError, match="baseline must be"):
         drawdown_series([100.0], baseline=cast("BaselinePolicy", "other"))
+
+
+@pytest.mark.parametrize("baseline", ["running_max", "explicit"])
+@pytest.mark.parametrize("from_returns", [False, True])
+def test_max_drawdown_rows_matches_scalar_rows(baseline: str, from_returns: bool) -> None:
+    """Row-wise drawdowns match per-row calls for gaps and clean matrices."""
+    policy = cast("BaselinePolicy", baseline)
+    rng = np.random.default_rng(7)
+    gapped = rng.normal(100.0, 1.0, (5, 40))
+    gapped[0, :5] = np.nan
+    gapped[1, 10:15] = np.nan
+    gapped[2, -3:] = np.nan
+    gapped[3] = 100.0
+    clean = rng.normal(100.0, 1.0, (3, 25))
+    for prices in (gapped, clean):
+        result = max_drawdown_rows(prices, baseline=policy, from_returns=from_returns)
+        expected = [max_drawdown(row, baseline=policy, from_returns=from_returns) for row in prices]
+        np.testing.assert_allclose(result, expected, equal_nan=True)
 
 
 EPISODE_DATES = np.array(
