@@ -113,12 +113,28 @@ benchmark_metrics = prepared.compare(benchmark)
 benchmark_metrics.alpha
 benchmark_metrics.annualized_information_ratio
 
+drawdown = prepared.drawdown()
+drawdown.summary
+drawdown.avg_drawdown
+drawdown.avg_length_days
+fs.avg_drawdown(prepared)
+fs.avg_drawdown_days(prepared)
+
 fs.rolling_sharpe(prepared, 60)
 fs.rolling_sortino(prepared, 60)
 fs.rolling_volatility(prepared, 60)
+fs.rolling_downside_risk(prepared, 60)
+fs.rolling_max_drawdown(prepared, 60)
+fs.rolling_cagr(prepared, 60)
 fs.rolling_beta(prepared, benchmark, 60)
 fs.rolling_alpha(prepared, benchmark, 60)
+fs.rolling_alpha_beta(prepared, benchmark, 60)
 fs.rolling_capture(prepared, benchmark, 60)
+fs.rolling_up_capture(prepared, benchmark, 60)
+fs.rolling_down_capture(prepared, benchmark, 60)
+fs.rolling_up_down_capture(prepared, benchmark, 60)
+fs.rolling_excess_sharpe(prepared, benchmark, 60)
+fs.rolling_correlation(prepared, benchmark, 60)
 
 fs.probabilistic_sharpe_ratio(prepared)
 fs.deflated_sharpe_ratio(prepared, trial_sharpe_ratios)

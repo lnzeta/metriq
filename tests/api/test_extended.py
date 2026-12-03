@@ -225,15 +225,41 @@ def test_rolling_api_alignment_and_warmup() -> None:
     benchmark = _benchmark()
     dates = _dates(returns.size)
     prepared = fs.prepare(returns, dates=dates, kind="returns")
-    for name in ("rolling_sharpe", "rolling_sortino", "rolling_volatility"):
+    for name in (
+        "rolling_sharpe",
+        "rolling_sortino",
+        "rolling_volatility",
+        "rolling_downside_risk",
+        "rolling_max_drawdown",
+        "rolling_cagr",
+    ):
         result = getattr(fs, name)(prepared, 60)
         assert result.shape == returns.shape
         assert np.isnan(result[:59]).all()
         assert np.isfinite(result[59:]).all()
-    for name in ("rolling_beta", "rolling_alpha", "rolling_capture"):
+    for name in (
+        "rolling_beta",
+        "rolling_alpha",
+        "rolling_capture",
+        "rolling_excess_sharpe",
+        "rolling_up_capture",
+        "rolling_down_capture",
+        "rolling_up_down_capture",
+        "rolling_correlation",
+    ):
         result = getattr(fs, name)(prepared, benchmark, 60)
         assert result.shape == returns.shape
         assert np.isnan(result[:59]).all()
+    alpha, beta = fs.rolling_alpha_beta(prepared, benchmark, 60)
+    assert alpha.shape == returns.shape
+    assert beta.shape == returns.shape
+    assert np.isnan(alpha[:59]).all()
+    assert np.isnan(beta[:59]).all()
+    prices = np.cumprod(1.0 + returns) * 100.0
+    price_prepared = fs.prepare(prices, dates=dates, kind="prices")
+    price_drawdown = fs.rolling_max_drawdown(price_prepared, 60)
+    assert price_drawdown.shape == returns.shape
+    assert np.isnan(price_drawdown[:59]).all()
 
 
 def test_benchmark_preparation_reraises_unrelated_errors() -> None:

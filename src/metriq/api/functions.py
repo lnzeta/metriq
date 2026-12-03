@@ -1131,6 +1131,289 @@ def rolling_capture(
     )
 
 
+def rolling_downside_risk(
+    data: object,
+    window: int,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    required_return: float = 0.0,
+    annualize: bool = True,
+    nan_policy: str = "propagate",
+    min_periods: int | None = None,
+) -> FloatArray:
+    """Return rolling downside deviation with leading NaNs."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    return core_rolling.rolling_downside_risk(
+        prepared.returns,
+        window,
+        required_return=required_return,
+        annualization=prepared.annualization,
+        annualize=annualize,
+        nan_policy=nan_policy,
+        min_periods=min_periods,
+    )
+
+
+def rolling_excess_sharpe(
+    data: object,
+    benchmark: object,
+    window: int,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    name: str | None = None,
+    benchmark_dates: object | None = None,
+    benchmark_kind: str = "returns",
+    ddof: int = 1,
+    nan_policy: str = "propagate",
+    min_periods: int | None = None,
+) -> FloatArray:
+    """Return rolling excess Sharpe ratio with leading NaNs."""
+    values, bench, _ = _aligned_benchmark(
+        data,
+        dates,
+        benchmark,
+        benchmark_dates,
+        kind=kind,
+        annualization=None,
+        name=name,
+        benchmark_kind=benchmark_kind,
+    )
+    return core_rolling.rolling_excess_sharpe(
+        values,
+        bench,
+        window,
+        ddof=ddof,
+        nan_policy=nan_policy,
+        min_periods=min_periods,
+    )
+
+
+def rolling_alpha_beta(
+    data: object,
+    benchmark: object,
+    window: int,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    benchmark_dates: object | None = None,
+    benchmark_kind: str = "returns",
+    risk_free: float | None = None,
+    ddof: int = 1,
+    alpha_basis: core_rolling.RollingAlphaBasis = "geometric",
+    nan_policy: str = "propagate",
+    min_periods: int | None = None,
+) -> tuple[FloatArray, FloatArray]:
+    """Return rolling alpha and beta with leading NaNs."""
+    values, bench, prepared = _aligned_benchmark(
+        data,
+        dates,
+        benchmark,
+        benchmark_dates,
+        kind=kind,
+        annualization=annualization,
+        name=name,
+        benchmark_kind=benchmark_kind,
+    )
+    return core_rolling.rolling_alpha_beta(
+        values,
+        bench,
+        window,
+        risk_free=_scalar_rf(prepared, risk_free),
+        annualization=prepared.annualization,
+        ddof=ddof,
+        alpha_basis=alpha_basis,
+        nan_policy=nan_policy,
+        min_periods=min_periods,
+    )
+
+
+def rolling_up_capture(
+    data: object,
+    benchmark: object,
+    window: int,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    benchmark_dates: object | None = None,
+    benchmark_kind: str = "returns",
+    nan_policy: str = "propagate",
+    min_periods: int | None = None,
+) -> FloatArray:
+    """Return rolling up-market capture with leading NaNs."""
+    values, bench, prepared = _aligned_benchmark(
+        data,
+        dates,
+        benchmark,
+        benchmark_dates,
+        kind=kind,
+        annualization=annualization,
+        name=name,
+        benchmark_kind=benchmark_kind,
+    )
+    return core_rolling.rolling_up_capture(
+        values,
+        bench,
+        window,
+        annualization=prepared.annualization,
+        nan_policy=nan_policy,
+        min_periods=min_periods,
+    )
+
+
+def rolling_down_capture(
+    data: object,
+    benchmark: object,
+    window: int,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    benchmark_dates: object | None = None,
+    benchmark_kind: str = "returns",
+    nan_policy: str = "propagate",
+    min_periods: int | None = None,
+) -> FloatArray:
+    """Return rolling down-market capture with leading NaNs."""
+    values, bench, prepared = _aligned_benchmark(
+        data,
+        dates,
+        benchmark,
+        benchmark_dates,
+        kind=kind,
+        annualization=annualization,
+        name=name,
+        benchmark_kind=benchmark_kind,
+    )
+    return core_rolling.rolling_down_capture(
+        values,
+        bench,
+        window,
+        annualization=prepared.annualization,
+        nan_policy=nan_policy,
+        min_periods=min_periods,
+    )
+
+
+def rolling_up_down_capture(
+    data: object,
+    benchmark: object,
+    window: int,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    benchmark_dates: object | None = None,
+    benchmark_kind: str = "returns",
+    nan_policy: str = "propagate",
+    min_periods: int | None = None,
+) -> FloatArray:
+    """Return the rolling up/down capture ratio with leading NaNs."""
+    values, bench, prepared = _aligned_benchmark(
+        data,
+        dates,
+        benchmark,
+        benchmark_dates,
+        kind=kind,
+        annualization=annualization,
+        name=name,
+        benchmark_kind=benchmark_kind,
+    )
+    return core_rolling.rolling_up_down_capture(
+        values,
+        bench,
+        window,
+        annualization=prepared.annualization,
+        nan_policy=nan_policy,
+        min_periods=min_periods,
+    )
+
+
+def rolling_max_drawdown(
+    data: object,
+    window: int,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    name: str | None = None,
+    nan_policy: str = "propagate",
+    min_periods: int | None = None,
+) -> FloatArray:
+    """Return rolling maximum drawdown with leading NaNs."""
+    prepared = _resolve(data, dates, kind=kind, annualization=None, rf=None, name=name)
+    return core_rolling.rolling_max_drawdown(
+        prepared.values,
+        window,
+        kind=prepared.kind,
+        nan_policy=nan_policy,
+        min_periods=min_periods,
+    )
+
+
+def rolling_cagr(
+    data: object,
+    window: int,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    nan_policy: str = "propagate",
+    min_periods: int | None = None,
+) -> FloatArray:
+    """Return rolling CAGR with leading NaNs."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    return core_rolling.rolling_cagr(
+        prepared.returns,
+        window,
+        annualization=prepared.annualization,
+        nan_policy=nan_policy,
+        min_periods=min_periods,
+    )
+
+
+def rolling_correlation(
+    data: object,
+    benchmark: object,
+    window: int,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    name: str | None = None,
+    benchmark_dates: object | None = None,
+    benchmark_kind: str = "returns",
+    nan_policy: str = "propagate",
+    min_periods: int | None = None,
+) -> FloatArray:
+    """Return rolling Pearson correlation with leading NaNs."""
+    values, bench, _ = _aligned_benchmark(
+        data,
+        dates,
+        benchmark,
+        benchmark_dates,
+        kind=kind,
+        annualization=None,
+        name=name,
+        benchmark_kind=benchmark_kind,
+    )
+    return core_rolling.rolling_correlation(
+        values,
+        bench,
+        window,
+        nan_policy=nan_policy,
+        min_periods=min_periods,
+    )
+
+
 def cagr(
     data: object,
     dates: object | None = None,
