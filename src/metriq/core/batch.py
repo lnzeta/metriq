@@ -30,7 +30,7 @@ _FPERR_TOLERANCE = 1e-14
 _MIN_OBSERVATIONS = 2
 # Elements (rows * observations) above which the fused kernel wins; the first
 # eligible call in a process pays the numba import and disk-cache load.
-_NUMBA_MIN_WORK = 250_000
+_NUMBA_MIN_WORK = 1_000_000
 
 
 @dataclass(frozen=True, slots=True, eq=False)
