@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-import metriq as fs
+import metriq as mq
 from metriq.api import namespace
 from metriq.api.registry import (
     ADAPTER_ONLY_CORE_METRICS,
@@ -150,33 +150,33 @@ def test_registry_names_are_unique() -> None:
 
 def test_registry_matches_namespace() -> None:
     """The lazy namespace is generated directly from the registry."""
-    assert tuple(spec.name for spec in METRIC_SPECS) == fs.METRIC_NAMES
-    assert set(namespace.METRIC_FUNCTIONS) == set(fs.METRIC_NAMES)
+    assert tuple(spec.name for spec in METRIC_SPECS) == mq.METRIC_NAMES
+    assert set(namespace.METRIC_FUNCTIONS) == set(mq.METRIC_NAMES)
 
 
 def test_registry_names_are_public_functions() -> None:
     """Every registered metric has a top-level callable."""
     for spec in METRIC_SPECS:
-        assert callable(getattr(fs, spec.name))
+        assert callable(getattr(mq, spec.name))
 
 
 def test_registry_names_have_prepared_methods() -> None:
     """Every registered metric has a Prepared convenience method."""
     for spec in METRIC_SPECS:
-        method = getattr(fs.Prepared, spec.name, None)
+        method = getattr(mq.Prepared, spec.name, None)
         assert callable(method), spec.name
 
 
 def test_registry_functions_are_documented() -> None:
     """Every top-level public function has a docstring."""
     for spec in METRIC_SPECS:
-        function = getattr(fs, spec.name)
+        function = getattr(mq, spec.name)
         assert inspect.getdoc(function), spec.name
 
 
 def test_metric_names_snapshot() -> None:
     """The default lazy namespace is a deliberate public contract."""
-    assert fs.METRIC_NAMES == _EXPECTED_METRIC_NAMES
+    assert mq.METRIC_NAMES == _EXPECTED_METRIC_NAMES
 
 
 def test_every_core_metric_is_classified() -> None:
@@ -199,5 +199,5 @@ def test_generated_docs_cover_scalar_metrics() -> None:
     """The generated metric reference mentions every scalar metric."""
     docs = Path(__file__).parents[2] / "docs" / "metrics.md"
     text = docs.read_text()
-    for name in fs.METRIC_NAMES:
+    for name in mq.METRIC_NAMES:
         assert f"`{name}`" in text

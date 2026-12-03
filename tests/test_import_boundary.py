@@ -35,14 +35,14 @@ _PANDAS_CHECK = """\
 import numpy as np
 import pandas as pd
 
-import metriq as fs
+import metriq as mq
 
 series = pd.Series(
     [100.0, 101.0, 99.0, 102.0],
     index=pd.date_range("2024-01-01", periods=4),
     name="NAV",
 )
-prepared = fs.prepare(series)
+prepared = mq.prepare(series)
 assert prepared.name == "NAV"
 assert prepared.kind == "prices"
 assert np.isnan(prepared.returns[0])
@@ -71,13 +71,13 @@ import sys
 
 import numpy as np
 
-import metriq as fs
+import metriq as mq
 
 dates = np.arange(20).astype("datetime64[D]").astype("datetime64[ns]")
 returns = np.linspace(0.001, 0.002, 20)
-strategy = fs.prepare(returns, dates=dates, kind="returns")
-benchmark = fs.prepare(returns * 0.5, dates=dates, kind="returns")
-fs.rolling_capture(strategy, benchmark, 2)
+strategy = mq.prepare(returns, dates=dates, kind="returns")
+benchmark = mq.prepare(returns * 0.5, dates=dates, kind="returns")
+mq.rolling_capture(strategy, benchmark, 2)
 assert "numba" not in sys.modules, "small rolling call imported numba"
 """
 

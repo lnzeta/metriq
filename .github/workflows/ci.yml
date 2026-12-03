@@ -94,12 +94,12 @@ jobs:
           /tmp/metriq-wheel/bin/python - <<'PY'
           import numpy as np
 
-          import metriq as fs
+          import metriq as mq
 
           dates = np.array(["2024-01-01", "2024-01-02", "2024-01-03"], dtype="datetime64[ns]")
-          prepared = fs.prepare([100.0, 101.0, 99.0], dates=dates, kind="prices")
+          prepared = mq.prepare([100.0, 101.0, 99.0], dates=dates, kind="prices")
           assert prepared.cagr() < 0
-          print(fs.__version__)
+          print(mq.__version__)
           PY
       - name: Upload distributions
         uses: actions/upload-artifact@v7

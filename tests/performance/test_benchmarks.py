@@ -21,7 +21,7 @@ import pytest
 import quantstats as upstream_quantstats
 
 import metriq
-import metriq as fs
+import metriq as mq
 from metriq.adapters import empyrical as empyrical_adapter
 from metriq.adapters import ffn as ffn_adapter
 from metriq.adapters import pyfolio as pyfolio_adapter
@@ -110,7 +110,7 @@ def _core_workload(market: MarketData) -> None:
 
 def _official_workload(market: MarketData) -> None:
     """Exercise the official prepare-and-metrics layer."""
-    prepared = fs.prepare(market.prices, dates=market.dates, kind="prices")
+    prepared = mq.prepare(market.prices, dates=market.dates, kind="prices")
     prepared.cagr()
     prepared.volatility()
     prepared.sharpe()

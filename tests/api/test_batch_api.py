@@ -7,7 +7,7 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
-import metriq as fs
+import metriq as mq
 
 pytestmark = pytest.mark.unit
 
@@ -45,11 +45,11 @@ def _assert_rows_match_prepared(
     *,
     kind: str,
     **batch_options: Any,
-) -> fs.BatchMetrics:
+) -> mq.BatchMetrics:
     """Compare every batch field with the matching prepared series metric."""
-    result = fs.batch(matrix, dates, kind=kind, **batch_options)
+    result = mq.batch(matrix, dates, kind=kind, **batch_options)
     for row in range(matrix.shape[0]):
-        prepared = fs.prepare(
+        prepared = mq.prepare(
             matrix[row],
             dates=dates,
             kind=kind,
@@ -104,10 +104,10 @@ def test_batch_returns_matches_prepared_metrics() -> None:
 def test_batch_auto_kind_detection() -> None:
     """Auto kind detects returns when any observed value is non-positive."""
     prices_dates = make_dates(PRICES.size)
-    prices_result = fs.batch(np.vstack((PRICES, PRICES * 1.01)), prices_dates)
+    prices_result = mq.batch(np.vstack((PRICES, PRICES * 1.01)), prices_dates)
     assert prices_result.kind == "prices"
     returns_dates = make_dates(RETURNS.size)
-    returns_result = fs.batch(np.vstack((RETURNS, RETURNS * 0.5)), returns_dates)
+    returns_result = mq.batch(np.vstack((RETURNS, RETURNS * 0.5)), returns_dates)
     assert returns_result.kind == "returns"
 
 
@@ -129,8 +129,8 @@ def test_batch_options_match_prepared() -> None:
         cagr_basis="periods",
         drawdown_baseline="explicit",
     )
-    result = fs.batch(matrix, dates, kind="prices", annualize=False)
-    prepared = fs.prepare(matrix[0], dates=dates, kind="prices")
+    result = mq.batch(matrix, dates, kind="prices", annualize=False)
+    prepared = mq.prepare(matrix[0], dates=dates, kind="prices")
     assert result.volatility[0] == pytest.approx(prepared.volatility(annualize=False))
 
 
@@ -138,22 +138,22 @@ def test_batch_rejects_non_positive_explicit_prices() -> None:
     """Explicit prices must be strictly positive."""
     dates = make_dates(3)
     with pytest.raises(ValueError, match="prices must be strictly positive"):
-        fs.batch(np.array([[1.0, 0.0, 2.0]]), dates, kind="prices")
+        mq.batch(np.array([[1.0, 0.0, 2.0]]), dates, kind="prices")
 
 
 def test_batch_rejects_series_rf() -> None:
     """The batch kernel only supports a scalar risk-free rate."""
     dates = make_dates(PRICES.size)
     with pytest.raises(TypeError, match="batch rf must be a scalar"):
-        fs.batch(PRICES.reshape(1, -1), dates, kind="prices", rf=cast("float", [0.01]))
+        mq.batch(PRICES.reshape(1, -1), dates, kind="prices", rf=cast("float", [0.01]))
 
 
 def test_batch_rejects_invalid_matrix_and_dates() -> None:
     """Shapes, missing rows, and date lengths are validated strictly."""
     dates = make_dates(3)
     with pytest.raises(ValueError, match="must be 2D"):
-        fs.batch(np.array([1.0, 2.0, 3.0]), dates)
+        mq.batch(np.array([1.0, 2.0, 3.0]), dates)
     with pytest.raises(ValueError, match="entirely NaN row"):
-        fs.batch(np.array([[1.0, 2.0, 3.0], [np.nan, np.nan, np.nan]]), dates)
+        mq.batch(np.array([[1.0, 2.0, 3.0], [np.nan, np.nan, np.nan]]), dates)
     with pytest.raises(ValueError, match="does not match"):
-        fs.batch(np.array([[1.0, 2.0, 3.0]]), make_dates(2))
+        mq.batch(np.array([[1.0, 2.0, 3.0]]), make_dates(2))

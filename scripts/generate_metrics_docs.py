@@ -5,7 +5,7 @@ from __future__ import annotations
 import inspect
 from pathlib import Path
 
-import metriq as fs
+import metriq as mq
 from metriq.api.registry import METRIC_SPECS
 
 _OUTPUT = Path(__file__).parents[1] / "docs" / "metrics.md"
@@ -42,11 +42,11 @@ def main() -> None:
         "",
         "Available as top-level functions and through `prepared.compare(benchmark)`.",
         "",
-        *[f"- `{name}`" for name in _property_names(fs.BenchmarkMetrics)],
+        *[f"- `{name}`" for name in _property_names(mq.BenchmarkMetrics)],
         "",
         "## Rolling metrics",
         "",
-        *[f"- `{name}`" for name in sorted(n for n in fs.__all__ if n.startswith("rolling_"))],
+        *[f"- `{name}`" for name in sorted(n for n in mq.__all__ if n.startswith("rolling_"))],
         "",
         "## Drawdown metrics",
         "",

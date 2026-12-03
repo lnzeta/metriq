@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-import metriq as fs
+import metriq as mq
 
 PRICES = np.array([100.0, 101.0, 99.0, 103.0, 102.0, 105.0, 104.0, 108.0])
 
@@ -29,9 +29,9 @@ def prices() -> np.ndarray:
 
 
 @pytest.fixture
-def prepared(prices: np.ndarray, dates: np.ndarray) -> fs.Prepared:
+def prepared(prices: np.ndarray, dates: np.ndarray) -> mq.Prepared:
     """A prepared price series."""
-    return fs.prepare(prices, dates=dates, kind="prices", name="NAV")
+    return mq.prepare(prices, dates=dates, kind="prices", name="NAV")
 
 
 @pytest.fixture
@@ -49,6 +49,6 @@ def long_prices(long_dates: np.ndarray) -> np.ndarray:
 
 
 @pytest.fixture
-def long_prepared(long_prices: np.ndarray, long_dates: np.ndarray) -> fs.Prepared:
+def long_prepared(long_prices: np.ndarray, long_dates: np.ndarray) -> mq.Prepared:
     """Return a prepared three-year price series."""
-    return fs.prepare(long_prices, dates=long_dates, kind="prices", name="NAV")
+    return mq.prepare(long_prices, dates=long_dates, kind="prices", name="NAV")

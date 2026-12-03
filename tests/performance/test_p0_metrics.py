@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 import pytest
 
-import metriq as fs
+import metriq as mq
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -32,28 +32,28 @@ def _median_seconds(workload: Callable[[], object]) -> float:
 
 
 @pytest.fixture(scope="module")
-def prepared_pair() -> tuple[fs.Prepared, fs.Prepared]:
+def prepared_pair() -> tuple[mq.Prepared, mq.Prepared]:
     """Return deterministic five-year strategy and benchmark series."""
     rng = np.random.default_rng(20241204)
     returns = rng.normal(0.0004, 0.009, _N_OBS)
     benchmark = rng.normal(0.0002, 0.008, _N_OBS)
     dates = np.arange(_N_OBS).astype("datetime64[D]").astype("datetime64[ns]")
     return (
-        fs.prepare(returns, dates=dates, kind="returns"),
-        fs.prepare(benchmark, dates=dates, kind="returns"),
+        mq.prepare(returns, dates=dates, kind="returns"),
+        mq.prepare(benchmark, dates=dates, kind="returns"),
     )
 
 
-def test_p0_benchmark_metrics_runtime(prepared_pair: tuple[fs.Prepared, fs.Prepared]) -> None:
+def test_p0_benchmark_metrics_runtime(prepared_pair: tuple[mq.Prepared, mq.Prepared]) -> None:
     """Report tracking error, active premium, and M-squared timings."""
     prepared, benchmark = prepared_pair
     metrics = prepared.compare(benchmark)
     cases = {
-        "tracking_error": lambda: fs.tracking_error(prepared, benchmark),
-        "active_premium": lambda: fs.active_premium(prepared, benchmark),
-        "m_squared": lambda: fs.m_squared(prepared, benchmark),
-        "m_squared_mean": lambda: fs.m_squared(prepared, benchmark, return_basis="mean"),
-        "m_squared_sortino": lambda: fs.m_squared(prepared, benchmark, sortino=True),
+        "tracking_error": lambda: mq.tracking_error(prepared, benchmark),
+        "active_premium": lambda: mq.active_premium(prepared, benchmark),
+        "m_squared": lambda: mq.m_squared(prepared, benchmark),
+        "m_squared_mean": lambda: mq.m_squared(prepared, benchmark, return_basis="mean"),
+        "m_squared_sortino": lambda: mq.m_squared(prepared, benchmark, sortino=True),
         "benchmark_metrics_chain": lambda: (
             metrics.tracking_error,
             metrics.active_premium,
@@ -65,7 +65,7 @@ def test_p0_benchmark_metrics_runtime(prepared_pair: tuple[fs.Prepared, fs.Prepa
 
 
 def test_p0_drawdown_and_mintrl_runtime(
-    prepared_pair: tuple[fs.Prepared, fs.Prepared],
+    prepared_pair: tuple[mq.Prepared, mq.Prepared],
 ) -> None:
     """Report current-drawdown and minimum-track-record-length timings."""
     prepared, _ = prepared_pair
@@ -79,8 +79,8 @@ def test_p0_drawdown_and_mintrl_runtime(
             drawdown.max_recovery_days,
             drawdown.longest_underwater_days,
         ),
-        "minimum_track_record_length": lambda: fs.minimum_track_record_length(prepared),
-        "minimum_track_record_length_ignored_moments": lambda: fs.minimum_track_record_length(
+        "minimum_track_record_length": lambda: mq.minimum_track_record_length(prepared),
+        "minimum_track_record_length_ignored_moments": lambda: mq.minimum_track_record_length(
             prepared,
             include_skewness=False,
             include_kurtosis=False,

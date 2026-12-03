@@ -44,10 +44,10 @@ raise instead of being filled silently.
 ```python
 import numpy as np
 
-import metriq as fs
+import metriq as mq
 
 dates = np.array(["2024-01-01", "2024-01-02", "2024-01-03"], dtype="datetime64[ns]")
-prepared = fs.prepare([100.0, 101.0, 99.0], dates=dates, kind="prices")
+prepared = mq.prepare([100.0, 101.0, 99.0], dates=dates, kind="prices")
 
 prepared.cagr()
 prepared.volatility()
@@ -60,72 +60,72 @@ drawdown.series  # numpy drawdown series
 drawdown.episodes  # boundary arrays for every episode
 drawdown.details  # flat start/valley/end/length/depth records
 
-fs.cagr(prepared)  # pure functions are canonical
-fs.metrics(prepared).sharpe  # lazy metrics namespace
+mq.cagr(prepared)  # pure functions are canonical
+mq.metrics(prepared).sharpe  # lazy metrics namespace
 prepared.metrics(names=["cagr", "volatility", "sharpe"])
 
-fs.batch(np.array([[100.0, 101.0, 99.0], [100.0, 100.0, 100.0]]), dates)
+mq.batch(np.array([[100.0, 101.0, 99.0], [100.0, 100.0, 100.0]]), dates)
 ```
 
 Numpy input requires explicit `dates` (`datetime64[ns]` or integer epoch
 days). A pandas `Series` with a timezone-naive `DatetimeIndex` is accepted at
 the boundary; pandas is used only when the caller has already imported it.
-`fs.batch` returns a `BatchMetrics` dataclass containing numpy arrays for an
+`mq.batch` returns a `BatchMetrics` dataclass containing numpy arrays for an
 `(n_series, n_obs)` matrix (plus `annualization` and `kind`) instead of
 per-series pandas objects.
 
 Extended metrics:
 
 ```python
-fs.downside_risk(prepared)
-fs.stability(prepared)
-fs.evar(prepared, beta=0.95)
-fs.edar(prepared, beta=0.95)
-fs.dar(prepared, beta=0.95)
-fs.cdar(prepared, beta=0.95)
-fs.gini(prepared)
-fs.mad(prepared)
-fs.entropic_risk(prepared)
-fs.first_lower_partial_moment(prepared)
-fs.fourth_lower_partial_moment(prepared)
+mq.downside_risk(prepared)
+mq.stability(prepared)
+mq.evar(prepared, beta=0.95)
+mq.edar(prepared, beta=0.95)
+mq.dar(prepared, beta=0.95)
+mq.cdar(prepared, beta=0.95)
+mq.gini(prepared)
+mq.mad(prepared)
+mq.entropic_risk(prepared)
+mq.first_lower_partial_moment(prepared)
+mq.fourth_lower_partial_moment(prepared)
 
 # `benchmark_returns`, `trial_sharpe_ratios`, and `other` below are assumed to
 # be prepared/aligned inputs; use longer samples for rolling metrics.
-benchmark = fs.prepare(benchmark_returns, dates=dates, kind="returns")
-fs.capture(prepared, benchmark)
-fs.up_capture(prepared, benchmark)
-fs.down_capture(prepared, benchmark)
-fs.up_down_capture(prepared, benchmark)
-fs.batting_average(prepared, benchmark)
-fs.information_ratio(prepared, benchmark)
-fs.annualized_information_ratio(prepared, benchmark)
-fs.alpha_beta(prepared, benchmark)
-fs.alpha(prepared, benchmark)
-fs.beta(prepared, benchmark)
-fs.correlation(prepared, benchmark)
-fs.r_squared(prepared, benchmark)
-fs.treynor_ratio(prepared, benchmark)
-fs.up_alpha_beta(prepared, benchmark)
-fs.down_alpha_beta(prepared, benchmark)
-fs.beta_fragility_heuristic(prepared, benchmark)
+benchmark = mq.prepare(benchmark_returns, dates=dates, kind="returns")
+mq.capture(prepared, benchmark)
+mq.up_capture(prepared, benchmark)
+mq.down_capture(prepared, benchmark)
+mq.up_down_capture(prepared, benchmark)
+mq.batting_average(prepared, benchmark)
+mq.information_ratio(prepared, benchmark)
+mq.annualized_information_ratio(prepared, benchmark)
+mq.alpha_beta(prepared, benchmark)
+mq.alpha(prepared, benchmark)
+mq.beta(prepared, benchmark)
+mq.correlation(prepared, benchmark)
+mq.r_squared(prepared, benchmark)
+mq.treynor_ratio(prepared, benchmark)
+mq.up_alpha_beta(prepared, benchmark)
+mq.down_alpha_beta(prepared, benchmark)
+mq.beta_fragility_heuristic(prepared, benchmark)
 
 benchmark_metrics = prepared.compare(benchmark)
 benchmark_metrics.alpha
 benchmark_metrics.annualized_information_ratio
 
-fs.tracking_error(prepared, benchmark)
-fs.active_premium(prepared, benchmark)
-fs.m_squared(prepared, benchmark)
-fs.m_squared(prepared, benchmark, excess=True)
-fs.m_squared(prepared, benchmark, sortino=True)
-fs.m_squared(prepared, benchmark, return_basis="mean")
+mq.tracking_error(prepared, benchmark)
+mq.active_premium(prepared, benchmark)
+mq.m_squared(prepared, benchmark)
+mq.m_squared(prepared, benchmark, excess=True)
+mq.m_squared(prepared, benchmark, sortino=True)
+mq.m_squared(prepared, benchmark, return_basis="mean")
 
 drawdown = prepared.drawdown()
 drawdown.summary
 drawdown.avg_drawdown
 drawdown.avg_length_days
-fs.avg_drawdown(prepared)
-fs.avg_drawdown_days(prepared)
+mq.avg_drawdown(prepared)
+mq.avg_drawdown_days(prepared)
 drawdown.duration
 drawdown.avg_time_to_trough_days
 drawdown.avg_recovery_days
@@ -133,29 +133,29 @@ drawdown.avg_underwater_days
 drawdown.max_recovery_days
 drawdown.longest_underwater_days
 
-fs.rolling_sharpe(prepared, 60)
-fs.rolling_sortino(prepared, 60)
-fs.rolling_volatility(prepared, 60)
-fs.rolling_downside_risk(prepared, 60)
-fs.rolling_max_drawdown(prepared, 60)
-fs.rolling_cagr(prepared, 60)
-fs.rolling_beta(prepared, benchmark, 60)
-fs.rolling_alpha(prepared, benchmark, 60)
-fs.rolling_alpha_beta(prepared, benchmark, 60)
-fs.rolling_capture(prepared, benchmark, 60)
-fs.rolling_up_capture(prepared, benchmark, 60)
-fs.rolling_down_capture(prepared, benchmark, 60)
-fs.rolling_up_down_capture(prepared, benchmark, 60)
-fs.rolling_excess_sharpe(prepared, benchmark, 60)
-fs.rolling_correlation(prepared, benchmark, 60)
+mq.rolling_sharpe(prepared, 60)
+mq.rolling_sortino(prepared, 60)
+mq.rolling_volatility(prepared, 60)
+mq.rolling_downside_risk(prepared, 60)
+mq.rolling_max_drawdown(prepared, 60)
+mq.rolling_cagr(prepared, 60)
+mq.rolling_beta(prepared, benchmark, 60)
+mq.rolling_alpha(prepared, benchmark, 60)
+mq.rolling_alpha_beta(prepared, benchmark, 60)
+mq.rolling_capture(prepared, benchmark, 60)
+mq.rolling_up_capture(prepared, benchmark, 60)
+mq.rolling_down_capture(prepared, benchmark, 60)
+mq.rolling_up_down_capture(prepared, benchmark, 60)
+mq.rolling_excess_sharpe(prepared, benchmark, 60)
+mq.rolling_correlation(prepared, benchmark, 60)
 
-fs.probabilistic_sharpe_ratio(prepared)
-fs.deflated_sharpe_ratio(prepared, trial_sharpe_ratios)
-fs.expected_max_sharpe_ratio(20, 0.05)
-fs.sharpe_confidence_interval(prepared, method="hac")
-fs.sharpe_difference_test(prepared, other)
-fs.minimum_track_record_length(prepared)
-fs.min_trl(prepared)
+mq.probabilistic_sharpe_ratio(prepared)
+mq.deflated_sharpe_ratio(prepared, trial_sharpe_ratios)
+mq.expected_max_sharpe_ratio(20, 0.05)
+mq.sharpe_confidence_interval(prepared, method="hac")
+mq.sharpe_difference_test(prepared, other)
+mq.minimum_track_record_length(prepared)
+mq.min_trl(prepared)
 ```
 
 `sample_weight` is available on the weighted risk primitives (`evar`, `edar`,

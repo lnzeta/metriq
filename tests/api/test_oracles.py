@@ -9,7 +9,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-import metriq as fs
+import metriq as mq
 
 pytestmark = pytest.mark.integration
 
@@ -31,12 +31,12 @@ def _case(name: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     return dates, returns, benchmark
 
 
-def _prepared(name: str) -> tuple[fs.Prepared, fs.Prepared]:
+def _prepared(name: str) -> tuple[mq.Prepared, mq.Prepared]:
     """Return prepared strategy and benchmark series for one case."""
     dates, returns, benchmark = _case(name)
     return (
-        fs.prepare(returns, dates=dates, kind="returns"),
-        fs.prepare(benchmark, dates=dates, kind="returns"),
+        mq.prepare(returns, dates=dates, kind="returns"),
+        mq.prepare(benchmark, dates=dates, kind="returns"),
     )
 
 
@@ -46,29 +46,29 @@ def test_performanceanalytics_benchmark_fixtures(name: str) -> None:
     expected = _load("p0_performanceanalytics.json")["cases"][name]
     prepared, benchmark = _prepared(name)
 
-    assert fs.tracking_error(prepared, benchmark) == pytest.approx(
+    assert mq.tracking_error(prepared, benchmark) == pytest.approx(
         expected["tracking_error"], rel=1e-10, abs=1e-12
     )
-    assert fs.active_premium(prepared, benchmark, basis="arithmetic") == pytest.approx(
+    assert mq.active_premium(prepared, benchmark, basis="arithmetic") == pytest.approx(
         expected["active_premium_arithmetic"], rel=1e-10, abs=1e-12
     )
-    assert fs.m_squared(prepared, benchmark) == pytest.approx(
+    assert mq.m_squared(prepared, benchmark) == pytest.approx(
         expected["m_squared_cagr_population"], rel=1e-10, abs=1e-12
     )
-    assert fs.m_squared(prepared, benchmark, excess=True) == pytest.approx(
+    assert mq.m_squared(prepared, benchmark, excess=True) == pytest.approx(
         expected["m_squared_excess_geometric"], rel=1e-10, abs=1e-12
     )
-    assert fs.m_squared(prepared, benchmark, excess=True, basis="arithmetic") == pytest.approx(
+    assert mq.m_squared(prepared, benchmark, excess=True, basis="arithmetic") == pytest.approx(
         expected["m_squared_excess_arithmetic"], rel=1e-10, abs=1e-12
     )
-    assert fs.m_squared(prepared, benchmark, sortino=True) == pytest.approx(
+    assert mq.m_squared(prepared, benchmark, sortino=True) == pytest.approx(
         expected["m_squared_sortino_cagr"], rel=1e-10, abs=1e-12
     )
-    assert fs.m_squared(prepared, benchmark, sortino=True, rf=0.05) == pytest.approx(
+    assert mq.m_squared(prepared, benchmark, sortino=True, rf=0.05) == pytest.approx(
         expected["m_squared_sortino_rf"], rel=1e-10, abs=1e-12
     )
 
-    trl = fs.minimum_track_record_length(
+    trl = mq.minimum_track_record_length(
         prepared,
         include_skewness=False,
         include_kurtosis=False,
@@ -86,7 +86,7 @@ def test_finance_toolkit_m2_fixture(name: str) -> None:
     """Compare mean-return sample-variance M2 with Finance Toolkit."""
     expected = _load("p0_finance_toolkit.json")["cases"][name]
     prepared, benchmark = _prepared(name)
-    assert fs.m_squared(
+    assert mq.m_squared(
         prepared,
         benchmark,
         return_basis="mean",
