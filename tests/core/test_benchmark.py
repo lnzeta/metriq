@@ -380,15 +380,13 @@ def test_m_squared_sortino_and_validation() -> None:
     benchmark = np.array([0.01, -0.02, 0.02, -0.01])
     value = m_squared(returns, benchmark, sortino=True)
     assert np.isfinite(value)
-    assert m_squared(returns, benchmark, ddof=1, return_basis="mean") != pytest.approx(
+    assert m_squared(returns, benchmark, return_basis="mean") != pytest.approx(
         m_squared(returns, benchmark)
     )
     with pytest.raises(ValueError, match="basis"):
         m_squared(returns, benchmark, basis="bad")
     with pytest.raises(ValueError, match="return_basis"):
         m_squared(returns, benchmark, return_basis="bad")
-    with pytest.raises(ValueError, match="ddof"):
-        m_squared(returns, benchmark, ddof=2)
     assert math.isnan(m_squared([0.01], [0.01]))
     assert math.isnan(m_squared([0.01, 0.01], [0.02, 0.01]))
 

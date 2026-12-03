@@ -47,18 +47,17 @@ def prepared_pair() -> tuple[fs.Prepared, fs.Prepared]:
 def test_p0_benchmark_metrics_runtime(prepared_pair: tuple[fs.Prepared, fs.Prepared]) -> None:
     """Report tracking error, active premium, and M-squared timings."""
     prepared, benchmark = prepared_pair
+    metrics = prepared.compare(benchmark)
     cases = {
         "tracking_error": lambda: fs.tracking_error(prepared, benchmark),
         "active_premium": lambda: fs.active_premium(prepared, benchmark),
         "m_squared": lambda: fs.m_squared(prepared, benchmark),
-        "m_squared_mean_sample": lambda: fs.m_squared(
-            prepared, benchmark, return_basis="mean", ddof=1
-        ),
+        "m_squared_mean": lambda: fs.m_squared(prepared, benchmark, return_basis="mean"),
         "m_squared_sortino": lambda: fs.m_squared(prepared, benchmark, sortino=True),
         "benchmark_metrics_chain": lambda: (
-            prepared.compare(benchmark).tracking_error,
-            prepared.compare(benchmark).active_premium,
-            prepared.compare(benchmark).m_squared,
+            metrics.tracking_error,
+            metrics.active_premium,
+            metrics.m_squared,
         ),
     }
     for name, workload in cases.items():

@@ -31,6 +31,9 @@ for (name in names(cases)) {
     m_squared_excess_geometric = safe(MSquaredExcess(ra, rb, Rf = 0, Method = "geometric")),
     m_squared_excess_arithmetic = safe(MSquaredExcess(ra, rb, Rf = 0, Method = "arithmetic")),
     m_squared_sortino_cagr = safe(M2Sortino(ra, rb, MAR = 0)),
+    m_squared_sortino_rf = safe(
+      M2Sortino(ra, rb, MAR = (1.05)^(1 / scale) - 1)
+    ),
     minimum_track_record_length_ignored_moments = safe(
       MinTrackRecord(
         R = ra,
@@ -39,6 +42,16 @@ for (name in names(cases)) {
         p = 0.95,
         ignore_skewness = TRUE,
         ignore_kurtosis = TRUE
+      )$min_TRL
+    ),
+    minimum_track_record_length_full_moments = safe(
+      MinTrackRecord(
+        R = ra,
+        Rf = 0,
+        refSR = 0,
+        p = 0.95,
+        ignore_skewness = FALSE,
+        ignore_kurtosis = FALSE
       )$min_TRL
     ),
     average_recovery = safe(AverageRecovery(ra)),

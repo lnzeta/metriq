@@ -118,7 +118,7 @@ fs.active_premium(prepared, benchmark)
 fs.m_squared(prepared, benchmark)
 fs.m_squared(prepared, benchmark, excess=True)
 fs.m_squared(prepared, benchmark, sortino=True)
-fs.m_squared(prepared, benchmark, return_basis="mean", ddof=1)
+fs.m_squared(prepared, benchmark, return_basis="mean")
 
 drawdown = prepared.drawdown()
 drawdown.summary

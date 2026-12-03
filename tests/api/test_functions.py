@@ -343,3 +343,33 @@ def test_empty_drawdown_duration_is_none() -> None:
         max_drawdown=float("nan"),
     )
     assert drawdown.duration is None
+
+
+def test_drawdown_aggregates_work_with_underwater_policy() -> None:
+    """Recovery aggregates do not depend on the episode boundary policy."""
+    returns = np.array([0.02, -0.04, -0.02, 0.05, 0.06, 0.01])
+    dates = np.array(
+        ["2024-01-01", "2024-01-02", "2024-01-03", "2024-01-04", "2024-01-05", "2024-01-06"],
+        dtype="datetime64[ns]",
+    )
+    prepared = fs.prepare(returns, dates=dates, kind="returns")
+    recovery = prepared.drawdown(episode_policy="recovery")
+    underwater = prepared.drawdown(episode_policy="underwater")
+    assert np.isfinite(underwater.avg_recovery_days)
+    assert underwater.avg_recovery_days == pytest.approx(recovery.avg_recovery_days)
+    assert underwater.avg_underwater_days == pytest.approx(recovery.avg_underwater_days)
+    assert underwater.max_recovery_days == pytest.approx(recovery.max_recovery_days)
+
+
+def test_drawdown_duration_uses_calendar_days_with_gaps() -> None:
+    """Drawdown duration is calendar-day based, not an observation count."""
+    returns = np.array([0.01, -0.02, -0.03, 0.04])
+    dates = np.array(
+        ["2024-01-01", "2024-01-02", "2024-01-10", "2024-01-20"],
+        dtype="datetime64[ns]",
+    )
+    prepared = fs.prepare(returns, dates=dates, kind="returns")
+    duration = prepared.drawdown().duration
+    assert duration is not None
+    assert duration.duration_days == 19.0
+    assert duration.peak == dates[0]

@@ -435,7 +435,6 @@ def m_squared(
     basis: core_benchmark.ExcessBasis = "geometric",
     sortino: bool = False,
     return_basis: core_benchmark.MsquaredReturnBasis = "cagr",
-    ddof: int = 0,
 ) -> float:
     """Return the Modigliani-Modigliani M-squared measure."""
     values, bench, prepared = _aligned_benchmark(
@@ -457,7 +456,6 @@ def m_squared(
         basis=basis,
         sortino=sortino,
         return_basis=return_basis,
-        ddof=ddof,
     )
 
 

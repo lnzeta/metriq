@@ -2,45 +2,45 @@
   "metadata": {
     "generated_by": "tests/oracles/generate_p0_finance_toolkit.py",
     "financetoolkit_version": "2.4.1",
-    "annualization": 252,
+    "annualization": 252.0,
     "return_basis": "mean",
-    "ddof": 1
+    "variance": "population"
   },
   "cases": {
     "mixed": {
-      "m_squared_mean_sample": 0.1803787391590597,
+      "m_squared_mean_population": 0.18037873915905966,
       "strategy_return": 0.22935438161713234,
       "reference_return": 0.14278235368582587,
-      "strategy_std": 0.15748386677969853,
-      "reference_std": 0.12385523715450751
+      "strategy_std": 0.15722117457549906,
+      "reference_std": 0.12364863945078665
     },
     "up": {
-      "m_squared_mean_sample": 0.061050251868523975,
+      "m_squared_mean_population": 0.061050251868523975,
       "strategy_return": 0.0778952249293975,
       "reference_return": -0.004345685237971778,
-      "strategy_std": 0.1320418415251139,
-      "reference_std": 0.1034875717940145
+      "strategy_std": 0.13149051618804591,
+      "reference_std": 0.10305547148594033
     },
     "down": {
-      "m_squared_mean_sample": -0.15934007090587554,
+      "m_squared_mean_population": -0.15934007090587557,
       "strategy_return": -0.24306926891972444,
       "reference_return": -0.42857022212924095,
-      "strategy_std": 0.13527471939167648,
-      "reference_std": 0.08867712267962904
+      "strategy_std": 0.13470989554944607,
+      "reference_std": 0.08830686167760973
     },
     "drawdown": {
-      "m_squared_mean_sample": -0.20938176189668042,
+      "m_squared_mean_population": -0.20938176189668037,
       "strategy_return": -0.34650000000000003,
       "reference_return": -0.16537500000000002,
-      "strategy_std": 0.09231917562824772,
-      "reference_std": 0.05578629624788336
+      "strategy_std": 0.09203022601297904,
+      "reference_std": 0.055611690823513006
     },
     "short": {
-      "m_squared_mean_sample": 0.005112763502950879,
+      "m_squared_mean_population": 0.005112763502950879,
       "strategy_return": 0.015261125149083522,
       "reference_return": 0.5604899230387723,
-      "strategy_std": 0.22441996496967273,
-      "reference_std": 0.0751849024905849
+      "strategy_std": 0.2148657579836925,
+      "reference_std": 0.07198406373850301
     }
   }
 }

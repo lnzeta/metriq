@@ -288,7 +288,7 @@ def test_p0_benchmark_api_variants() -> None:
     )
 
     standard = fs.m_squared(prepared, benchmark_prepared)
-    assert fs.m_squared(prepared, benchmark_prepared, return_basis="mean", ddof=1) != pytest.approx(
+    assert fs.m_squared(prepared, benchmark_prepared, return_basis="mean") != pytest.approx(
         standard
     )
     assert fs.m_squared(prepared, benchmark_prepared, sortino=True) != pytest.approx(standard)

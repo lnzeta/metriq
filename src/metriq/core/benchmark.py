@@ -433,7 +433,6 @@ def _msquared_standard(
     rf: float,
     annualization: float,
     return_basis: MsquaredReturnBasis,
-    ddof: int,
 ) -> tuple[float, float]:
     """Return standard M-squared and the benchmark return."""
     strategy_return = _annualized_return(
@@ -448,8 +447,8 @@ def _msquared_standard(
     )
     if np.isnan(strategy_return) or np.isnan(reference_return):
         return float("nan"), reference_return
-    strategy_risk = float(np.std(left, ddof=ddof)) * float(np.sqrt(annualization))
-    reference_risk = float(np.std(right, ddof=ddof)) * float(np.sqrt(annualization))
+    strategy_risk = float(np.std(left, ddof=0)) * float(np.sqrt(annualization))
+    reference_risk = float(np.std(right, ddof=0)) * float(np.sqrt(annualization))
     if strategy_risk == 0.0 or np.isnan(strategy_risk) or np.isnan(reference_risk):
         return float("nan"), reference_return
     measure = rf + (strategy_return - rf) * reference_risk / strategy_risk
@@ -477,9 +476,18 @@ def _msquared_sortino(
     )
     if np.isnan(strategy_return) or np.isnan(reference_return):
         return float("nan"), reference_return
-    strategy_risk = _downside_deviation(left, annualization=annualization, annualize=True)
-    reference_risk = _downside_deviation(right, annualization=annualization, annualize=True)
-    per_period_risk = _downside_deviation(left, annualization=annualization, annualize=False)
+    mar = (1.0 + rf) ** (1.0 / annualization) - 1.0
+    strategy_excess = left - mar
+    reference_excess = right - mar
+    strategy_risk = _downside_deviation(
+        strategy_excess, annualization=annualization, annualize=True
+    )
+    reference_risk = _downside_deviation(
+        reference_excess, annualization=annualization, annualize=True
+    )
+    per_period_risk = _downside_deviation(
+        strategy_excess, annualization=annualization, annualize=False
+    )
     if (
         strategy_risk == 0.0
         or per_period_risk == 0.0
@@ -487,7 +495,7 @@ def _msquared_sortino(
         or np.isnan(reference_risk)
     ):
         return float("nan"), reference_return
-    ratio = float(np.mean(left - rf)) / per_period_risk
+    ratio = float(np.mean(strategy_excess)) / per_period_risk
     return strategy_return + ratio * (reference_risk - strategy_risk), reference_return
 
 
@@ -516,7 +524,6 @@ def m_squared(
     basis: str = "geometric",
     sortino: bool = False,
     return_basis: str = "cagr",
-    ddof: int = 0,
 ) -> float:
     """Calculate the Modigliani-Modigliani M-squared measure.
 
@@ -534,7 +541,6 @@ def m_squared(
         basis: ``"geometric"`` or ``"arithmetic"`` excess basis.
         sortino: Use downside deviation instead of total volatility.
         return_basis: ``"cagr"`` or ``"mean"``.
-        ddof: Delta degrees of freedom for total volatility.
 
     Returns:
         The M-squared measure, or NaN when it is undefined.
@@ -546,13 +552,10 @@ def m_squared(
     if not np.isfinite(rf):
         msg = f"rf must be finite, got {rf}"
         raise ValueError(msg)
-    if ddof not in {0, 1}:
-        msg = f"ddof must be 0 or 1, got {ddof}"
-        raise ValueError(msg)
     excess_basis = _as_excess_basis(basis)
     selected_basis = _as_msquared_return_basis(return_basis)
     left, right = _paired_samples(returns, benchmark)
-    if left.size <= ddof or left.size < _MIN_OBSERVATIONS:
+    if left.size < _MIN_OBSERVATIONS:
         return float("nan")
     if sortino:
         measure, reference_return = _msquared_sortino(
@@ -569,7 +572,6 @@ def m_squared(
             rf=rf,
             annualization=annualization,
             return_basis=selected_basis,
-            ddof=ddof,
         )
     if np.isnan(measure):
         return float("nan")

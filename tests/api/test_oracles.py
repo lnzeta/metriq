@@ -64,6 +64,9 @@ def test_performanceanalytics_benchmark_fixtures(name: str) -> None:
     assert fs.m_squared(prepared, benchmark, sortino=True) == pytest.approx(
         expected["m_squared_sortino_cagr"], rel=1e-10, abs=1e-12
     )
+    assert fs.m_squared(prepared, benchmark, sortino=True, rf=0.05) == pytest.approx(
+        expected["m_squared_sortino_rf"], rel=1e-10, abs=1e-12
+    )
 
     trl = fs.minimum_track_record_length(
         prepared,
@@ -87,8 +90,7 @@ def test_finance_toolkit_m2_fixture(name: str) -> None:
         prepared,
         benchmark,
         return_basis="mean",
-        ddof=1,
-    ) == pytest.approx(expected["m_squared_mean_sample"], rel=1e-10, abs=1e-12)
+    ) == pytest.approx(expected["m_squared_mean_population"], rel=1e-10, abs=1e-12)
 
 
 @pytest.mark.parametrize("name", ["mixed", "up", "down", "drawdown", "short"])
@@ -116,7 +118,10 @@ def test_finance_toolkit_drawdown_aggregates(name: str) -> None:
     assert drawdown.avg_time_to_trough_days == pytest.approx(
         expected["Average To Trough"], rel=1e-10, abs=1e-12
     )
-    if expected["Average To Recovery"] is not None:
+    if expected["Average To Recovery"] is None:
+        assert np.isnan(drawdown.avg_recovery_days)
+        assert np.isnan(drawdown.avg_underwater_days)
+    else:
         assert drawdown.avg_recovery_days == pytest.approx(
             expected["Average To Recovery"], rel=1e-10, abs=1e-12
         )

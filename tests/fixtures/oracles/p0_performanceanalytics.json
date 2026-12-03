@@ -15,7 +15,9 @@
       "m_squared_excess_geometric": 0.0400543667645525,
       "m_squared_excess_arithmetic": 0.0458487286341094,
       "m_squared_sortino_cagr": 0.239193491633904,
+      "m_squared_sortino_rf": 0.239883791900369,
       "minimum_track_record_length_ignored_moments": 323.802535562269,
+      "minimum_track_record_length_full_moments": 322.663666759749,
       "average_recovery": 8.45,
       "average_length": 14.1,
       "max_drawdown": 0.145963274002801
@@ -27,7 +29,9 @@
       "m_squared_excess_geometric": 0.0664466741145473,
       "m_squared_excess_arithmetic": 0.0658084746887925,
       "m_squared_sortino_cagr": 0.0708389975732724,
+      "m_squared_sortino_rf": 0.0713944760851739,
       "minimum_track_record_length_ignored_moments": 1961.45242669872,
+      "minimum_track_record_length_full_moments": 1939.8948601093,
       "average_recovery": 4.75,
       "average_length": 14.75,
       "max_drawdown": 0.0608451612020322
@@ -39,7 +43,9 @@
       "m_squared_excess_geometric": 0.316289358777383,
       "m_squared_excess_arithmetic": 0.205164205525441,
       "m_squared_sortino_cagr": -0.218687146163169,
+      "m_squared_sortino_rf": -0.217954061735551,
       "minimum_track_record_length_ignored_moments": null,
+      "minimum_track_record_length_full_moments": null,
       "average_recovery": 69,
       "average_length": 121,
       "max_drawdown": 0.114534128431747
@@ -51,7 +57,9 @@
       "m_squared_excess_geometric": -0.029648689874138,
       "m_squared_excess_arithmetic": -0.0250892211053639,
       "m_squared_sortino_cagr": -0.287063717129565,
+      "m_squared_sortino_rf": -0.286017377134946,
       "minimum_track_record_length_ignored_moments": null,
+      "minimum_track_record_length_full_moments": null,
       "average_recovery": 71,
       "average_length": 111,
       "max_drawdown": 0.33102824143032
@@ -63,7 +71,9 @@
       "m_squared_excess_geometric": -0.428745894143599,
       "m_squared_excess_arithmetic": -0.748563940227688,
       "m_squared_sortino_cagr": -0.00864746834250277,
+      "m_squared_sortino_rf": -0.00607524498214695,
       "minimum_track_record_length_ignored_moments": 147438.823794021,
+      "minimum_track_record_length_full_moments": 147568.500559481,
       "average_recovery": 3,
       "average_length": 11,
       "max_drawdown": 0.0345190898047973

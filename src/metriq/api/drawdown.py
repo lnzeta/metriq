@@ -123,9 +123,23 @@ class Drawdown:
             recovered=False,
         )
 
+    def _recovery_indices(self) -> np.ndarray:
+        """Return the first recovery index after each episode start, or -1."""
+        indices = np.full(len(self.episodes), -1, dtype=np.int64)
+        for position, start in enumerate(self.episodes.start_indices):
+            recovered = np.flatnonzero(self.series[start + 1 :] == 0.0)
+            if recovered.size:
+                indices[position] = start + 1 + int(recovered[0])
+        return indices
+
     def _recovered_mask(self) -> np.ndarray:
         """Return a mask of episodes that recovered before the last observation."""
-        return self.series[self.episodes.end_indices] == 0.0
+        return self._recovery_indices() >= 0
+
+    def _recovery_dates(self) -> np.ndarray:
+        """Return recovery dates, with the last date for open episodes."""
+        indices = self._recovery_indices()
+        return self.dates[np.where(indices >= 0, indices, self.dates.size - 1)]
 
     def _peak_dates(self) -> np.ndarray:
         """Return the last high-water date before each episode."""
@@ -153,7 +167,7 @@ class Drawdown:
         if not bool(recovered.any()):
             return float("nan")
         days = (
-            episodes.end_dates[recovered].astype("datetime64[D]")
+            self._recovery_dates()[recovered].astype("datetime64[D]")
             - episodes.valley_dates[recovered].astype("datetime64[D]")
         ).astype(np.int64)
         return float(days.mean())
@@ -161,12 +175,11 @@ class Drawdown:
     @property
     def avg_underwater_days(self) -> float:
         """Return the mean peak-to-recovery duration in calendar days."""
-        episodes = self.episodes
         recovered = self._recovered_mask()
         if not bool(recovered.any()):
             return float("nan")
         days = (
-            episodes.end_dates[recovered].astype("datetime64[D]")
+            self._recovery_dates()[recovered].astype("datetime64[D]")
             - self._peak_dates()[recovered].astype("datetime64[D]")
         ).astype(np.int64)
         return float(days.mean())
@@ -179,7 +192,7 @@ class Drawdown:
         if not bool(recovered.any()):
             return float("nan")
         days = (
-            episodes.end_dates[recovered].astype("datetime64[D]")
+            self._recovery_dates()[recovered].astype("datetime64[D]")
             - episodes.valley_dates[recovered].astype("datetime64[D]")
         ).astype(np.int64)
         return float(days.max())
@@ -191,7 +204,8 @@ class Drawdown:
         if not len(episodes):
             return float("nan")
         days = (
-            episodes.end_dates.astype("datetime64[D]") - self._peak_dates().astype("datetime64[D]")
+            self._recovery_dates().astype("datetime64[D]")
+            - self._peak_dates().astype("datetime64[D]")
         ).astype(np.int64)
         return float(days.max())
 

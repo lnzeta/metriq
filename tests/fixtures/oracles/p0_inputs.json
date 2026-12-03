@@ -1,5 +1,6 @@
 {
-  "generated_by": "numpy default_rng(20241204); deterministic P0 oracle inputs",
+  "generated_by": "tests/oracles/generate_p0_inputs.py",
+  "seed": 20241204,
   "cases": {
     "mixed": {
       "dates": [

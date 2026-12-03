@@ -1,7 +1,11 @@
 {
   "metadata": {
     "generated_by": "tests/oracles/generate_p0_finance_toolkit.py",
-    "drawdown_statistics": true
+    "financetoolkit_version": "2.4.1",
+    "annualization": 252.0,
+    "return_basis": "mean",
+    "variance": "population",
+    "statistic": "get_drawdown_statistics"
   },
   "cases": {
     "mixed": {
