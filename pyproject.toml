@@ -167,6 +167,9 @@ coverage-delta = "diff-cover coverage.xml --fail-under=100"
 complexity = "complexipy"
 bench = "pytest -m performance -q -s"
 docs = "python scripts/generate_metrics_docs.py"
+profile = "pyinstrument -i 0.001 scripts/profile_consumer.py --no-cprofile"
+profile-cprofile = "python scripts/profile_consumer.py"
+profile-html = { shell = "mkdir -p tmp/profile && pyinstrument -i 0.001 -r html -o tmp/profile/pyinstrument.html scripts/profile_consumer.py --no-cprofile" }
 profile-tests = "pyinstrument -i 0.01 -m pytest -q -n 0 -m 'not performance'"
 static = ["lint", "format-check", "typecheck", "complexity"]
 check = ["static", "test"]
