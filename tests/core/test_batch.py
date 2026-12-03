@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import sys
 from typing import TYPE_CHECKING, cast
 
 import numpy as np
 import pytest
 
+import metriq.optional
+from metriq.core import batch as batch_core
 from metriq.core.batch import batch_metrics
 from metriq.core.drawdown import BaselinePolicy, max_drawdown
 from metriq.core.metrics import (
@@ -31,6 +34,23 @@ if TYPE_CHECKING:
     from metriq.core.types import Kind
 
 pytestmark = pytest.mark.unit
+
+_BATCH_FIELDS = (
+    "total_return",
+    "cagr",
+    "mean",
+    "volatility",
+    "sharpe",
+    "sortino",
+    "max_drawdown",
+    "calmar",
+    "best",
+    "worst",
+    "win_rate",
+    "profit_factor",
+    "skew",
+    "kurtosis",
+)
 
 
 def _dates(n_obs: int) -> np.ndarray:
@@ -260,3 +280,60 @@ def test_batch_validation() -> None:
         batch_metrics([[100.0, np.inf]], dates)
     with pytest.raises(ValueError, match="entirely NaN row"):
         batch_metrics([[100.0, 101.0], [np.nan, np.nan]], dates)
+
+
+def test_numba_rows_match_numpy(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The fused kernel reproduces every numpy-path field."""
+    pytest.importorskip("numba")
+
+    rng = np.random.default_rng(20241204)
+    n_obs = 40
+    returns = rng.normal(0.0004, 0.009, (6, n_obs))
+    returns[0, 3] = np.nan
+    returns[1, :5] = np.nan
+    returns[2, -2:] = np.nan
+    returns[3] = 0.0
+    returns[4, 0] = -0.2
+    prices = 100.0 * np.cumprod(1.0 + np.nan_to_num(returns, nan=0.0), axis=1)
+    prices[1, :5] = np.nan
+    dates = _dates(n_obs)
+    cases = (
+        lambda: batch_core.batch_metrics(returns, dates, kind="returns"),
+        lambda: batch_core.batch_metrics(
+            returns, dates, kind="returns", rf=0.02, annualize=False, cagr_basis="periods"
+        ),
+        lambda: batch_core.batch_metrics(prices, dates, kind="prices"),
+        lambda: batch_core.batch_metrics(
+            prices, dates, kind="prices", drawdown_baseline="explicit"
+        ),
+        lambda: batch_core.batch_metrics(
+            prices,
+            dates,
+            kind="prices",
+            annualize=False,
+            rf=0.01,
+            drawdown_baseline="explicit",
+            cagr_basis="periods",
+        ),
+    )
+    reference = [case() for case in cases]
+    monkeypatch.setattr(batch_core, "_NUMBA_MIN_WORK", 0)
+    for case, expected in zip(cases, reference, strict=True):
+        result = case()
+        for field in _BATCH_FIELDS:
+            np.testing.assert_allclose(
+                getattr(result, field),
+                getattr(expected, field),
+                rtol=1e-12,
+                atol=1e-12,
+                equal_nan=True,
+                err_msg=field,
+            )
+
+
+def test_numba_backend_missing_falls_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An unavailable numba install disables the optional kernel."""
+    monkeypatch.delitem(sys.modules, "metriq.optional.numba", raising=False)
+    monkeypatch.delattr(metriq.optional, "numba", raising=False)
+    monkeypatch.setitem(sys.modules, "metriq.optional.numba", None)
+    assert batch_core._numba_backend() is None

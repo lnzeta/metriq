@@ -94,6 +94,10 @@ ignore = [
 convention = "google"
 
 [tool.ruff.lint.per-file-ignores]
+"src/metriq/optional/numba.py" = [
+    "PLR0915",
+    "PLR2004",
+]
 "tests/**" = [
     "D",
     "PLR2004",

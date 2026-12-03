@@ -13,7 +13,7 @@ code.
 - Runtime requires Python 3.12-3.14 and numpy only.
 - pandas is an optional extra; the core never imports it.
 - numba is optional via the `fast` extra; it is used only for large rolling
-  workloads where it amortizes JIT startup.
+  and batch workloads where it amortizes JIT startup.
 - The core and API do not import adapters or optional dependencies.
 
 ## Install

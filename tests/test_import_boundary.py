@@ -90,3 +90,27 @@ def test_small_rolling_call_does_not_import_numba() -> None:
         capture_output=True,
         text=True,
     )
+
+
+_SMALL_BATCH_CHECK = """\
+import sys
+
+import numpy as np
+
+import metriq as mq
+
+dates = np.arange(20).astype("datetime64[D]").astype("datetime64[ns]")
+returns = np.linspace(0.001, 0.002, 20)
+mq.batch(np.vstack([returns, returns]), dates, kind="returns")
+assert "numba" not in sys.modules, "small batch call imported numba"
+"""
+
+
+def test_small_batch_call_does_not_import_numba() -> None:
+    """Batch imports numba only after the large-workload eligibility check."""
+    subprocess.run(
+        [sys.executable, "-c", _SMALL_BATCH_CHECK],
+        check=True,
+        capture_output=True,
+        text=True,
+    )

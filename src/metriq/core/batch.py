@@ -8,6 +8,7 @@ each row matches a single-series call up to floating-point summation order.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 
@@ -15,6 +16,7 @@ from metriq.core.drawdown import BaselinePolicy, max_drawdown_rows
 from metriq.core.types import (
     DateArray,
     FloatArray,
+    IntArray,
     Kind,
     as_datetime64_ns,
     as_float64_2d,
@@ -26,6 +28,9 @@ type CagrBasis = str
 _DEFAULT_ANNUALIZATION = 252.0
 _FPERR_TOLERANCE = 1e-14
 _MIN_OBSERVATIONS = 2
+# Elements (rows * observations) above which the fused kernel wins; the first
+# eligible call in a process pays the numba import and disk-cache load.
+_NUMBA_MIN_WORK = 250_000
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -48,6 +53,30 @@ class BatchMetrics:
     kurtosis: FloatArray
     annualization: float
     kind: Kind
+
+
+@dataclass(frozen=True, slots=True)
+class _RowStats:
+    """Intermediate per-row statistics before annualized assembly."""
+
+    count: IntArray | FloatArray
+    mean: FloatArray
+    std: FloatArray
+    excess_mean: FloatArray
+    excess_std: FloatArray
+    downside: FloatArray
+    best: FloatArray
+    worst: FloatArray
+    win_rate: FloatArray
+    profit_factor: FloatArray
+    skew: FloatArray
+    kurtosis: FloatArray
+    max_drawdown: FloatArray
+    wealth: FloatArray
+    periods: FloatArray
+    first: IntArray
+    last: IntArray
+    first_price: FloatArray
 
 
 def _row_count(mask: np.ndarray) -> FloatArray:
@@ -173,10 +202,10 @@ def batch_metrics(
     if series_kind == "prices":
         returns_matrix = np.full_like(array, np.nan)
         returns_matrix[:, 1:] = array[:, 1:] / array[:, :-1] - 1.0
-        prices_matrix = array
+        prices_matrix: FloatArray | None = array
     else:
         returns_matrix = array
-        prices_matrix = np.cumprod(np.where(np.isnan(array), 1.0, 1.0 + array), axis=1)
+        prices_matrix = None
     result = _compute(
         returns_matrix,
         prices_matrix,
@@ -193,7 +222,7 @@ def batch_metrics(
 
 def _compute(
     returns: FloatArray,
-    prices: FloatArray,
+    prices: FloatArray | None,
     dates: DateArray,
     *,
     kind: Kind,
@@ -204,58 +233,245 @@ def _compute(
     drawdown_baseline: BaselinePolicy,
 ) -> dict[str, FloatArray]:
     """Compute every batch metric from aligned matrices."""
-    valid = ~np.isnan(returns)
-    count = _row_count(valid)
-    mean = _row_mean(returns, valid)
-    standard_deviation = _row_std(returns)
-    mean_out = mean * annualization if annualize else mean
-    volatility = standard_deviation * np.sqrt(annualization) if annualize else standard_deviation
     rate = 0.0 if rf == 0 else (1.0 + rf) ** (1.0 / annualization) - 1.0
-    excess = returns - rate
-    excess_mean = _row_mean(excess, valid)
-    excess_std = _row_std(excess)
-    downside = np.sqrt(_row_mean(np.minimum(excess, 0.0) ** 2, valid))
+    stats = _row_stats(returns, prices, kind, drawdown_baseline, rate)
+    return _assemble(
+        stats,
+        dates,
+        kind=kind,
+        annualization=annualization,
+        annualize=annualize,
+        cagr_basis=cagr_basis,
+    )
+
+
+def _assemble(
+    stats: _RowStats,
+    dates: DateArray,
+    *,
+    kind: Kind,
+    annualization: float,
+    annualize: bool,
+    cagr_basis: CagrBasis,
+) -> dict[str, FloatArray]:
+    """Assemble batch metrics from per-row statistics."""
+    mean = stats.mean * annualization if annualize else stats.mean
+    volatility = stats.std * np.sqrt(annualization) if annualize else stats.std
     with np.errstate(invalid="ignore", divide="ignore"):
-        sharpe = excess_mean / excess_std
-        sortino = excess_mean / downside
-        sharpe[count < _MIN_OBSERVATIONS] = np.nan
-        sharpe[excess_std == 0] = np.nan
-        sortino[count < 1] = np.nan
-        sortino[downside == 0] = np.nan
+        sharpe = stats.excess_mean / stats.excess_std
+        sortino = stats.excess_mean / stats.downside
+        sharpe[stats.count < _MIN_OBSERVATIONS] = np.nan
+        sharpe[stats.excess_std == 0] = np.nan
+        sortino[stats.count < 1] = np.nan
+        sortino[stats.downside == 0] = np.nan
     if annualize:
         sharpe = sharpe * np.sqrt(annualization)
         sortino = sortino * np.sqrt(annualization)
-    total, growth_rate = _batch_growth(
-        returns,
-        prices,
+    total, growth_rate = _growth_rates(
+        stats,
         dates,
         kind=kind,
         annualization=annualization,
         cagr_basis=cagr_basis,
     )
-    maximum_drawdown = max_drawdown_rows(
-        prices,
-        baseline=drawdown_baseline,
-        from_returns=kind == "returns",
-    )
     with np.errstate(invalid="ignore", divide="ignore"):
-        calmar = growth_rate / np.abs(maximum_drawdown)
+        calmar = growth_rate / np.abs(stats.max_drawdown)
     return {
         "total_return": total,
         "cagr": growth_rate,
-        "mean": mean_out,
+        "mean": mean,
         "volatility": volatility,
         "sharpe": sharpe,
         "sortino": sortino,
-        "max_drawdown": maximum_drawdown,
+        "max_drawdown": stats.max_drawdown,
         "calmar": calmar,
-        "best": _row_extreme(returns, valid, maximum=True),
-        "worst": _row_extreme(returns, valid, maximum=False),
-        "win_rate": _row_win_rate(returns, valid, count),
-        "profit_factor": _row_profit_factor(returns),
-        "skew": _row_skew(returns, valid),
-        "kurtosis": _row_kurtosis(returns, valid),
+        "best": stats.best,
+        "worst": stats.worst,
+        "win_rate": stats.win_rate,
+        "profit_factor": stats.profit_factor,
+        "skew": stats.skew,
+        "kurtosis": stats.kurtosis,
     }
+
+
+def _growth_rates(
+    stats: _RowStats,
+    dates: DateArray,
+    *,
+    kind: Kind,
+    annualization: float,
+    cagr_basis: CagrBasis,
+) -> tuple[FloatArray, FloatArray]:
+    """Return total return and CAGR from per-row growth statistics."""
+    wealth = stats.wealth
+    periods = stats.periods
+    if kind == "prices":
+        total = np.where((periods >= 1.0) & (stats.first_price > 0.0), wealth - 1.0, np.nan)
+    else:
+        total = np.where(periods > 0.0, wealth - 1.0, np.nan)
+    if cagr_basis == "calendar":
+        seconds = (dates[stats.last] - dates[stats.first]) / np.timedelta64(1, "s")
+        years = seconds.astype(np.float64) / (365.25 * 86_400.0)
+    else:
+        years = periods / annualization
+    growth_rate = np.full(wealth.shape[0], np.nan, dtype=np.float64)
+    usable = (years > 0) & np.isfinite(wealth) & (wealth >= 0) & (periods > 0)
+    if kind == "prices":
+        usable = usable & (stats.first_price > 0.0)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        growth_rate[usable] = wealth[usable] ** (1.0 / years[usable]) - 1.0
+    return total, growth_rate
+
+
+def _numba_backend() -> Any:
+    """Return the optional numba backend when it is installed."""
+    try:
+        from metriq.optional import numba as backend  # noqa: PLC0415
+    except ImportError:
+        return None
+    return backend
+
+
+def _row_stats(
+    returns: FloatArray,
+    prices: FloatArray | None,
+    kind: Kind,
+    drawdown_baseline: BaselinePolicy,
+    rate: float,
+) -> _RowStats:
+    """Return per-row statistics from the fused kernel when it is eligible."""
+    backend = _numba_backend() if returns.size >= _NUMBA_MIN_WORK else None
+    if backend is None:
+        resolved = _prices_matrix(returns) if prices is None else prices
+        return _row_stats_numpy(returns, resolved, kind, drawdown_baseline, rate)
+    return _row_stats_numba(
+        backend,
+        returns,
+        returns if prices is None else prices,
+        kind=kind,
+        drawdown_baseline=drawdown_baseline,
+        rate=rate,
+    )
+
+
+def _prices_matrix(returns: FloatArray) -> FloatArray:
+    """Return unit-baseline prices compounded from a return matrix."""
+    return np.cumprod(np.where(np.isnan(returns), 1.0, 1.0 + returns), axis=1)
+
+
+def _row_stats_numpy(
+    returns: FloatArray,
+    prices: FloatArray,
+    kind: Kind,
+    drawdown_baseline: BaselinePolicy,
+    rate: float,
+) -> _RowStats:
+    """Compute per-row statistics with numpy passes."""
+    valid = ~np.isnan(returns)
+    count = _row_count(valid)
+    mean = _row_mean(returns, valid)
+    excess = returns - rate
+    excess_mean = _row_mean(excess, valid)
+    if kind == "prices":
+        price_valid = ~np.isnan(prices)
+        periods = _row_count(price_valid) - 1.0
+        first, last = _row_endpoints(price_valid)
+        rows = np.arange(prices.shape[0])
+        first_price = prices[rows, first]
+        with np.errstate(invalid="ignore", divide="ignore"):
+            wealth = prices[rows, last] / first_price
+    else:
+        periods = count
+        first, last = _row_endpoints(valid)
+        first_price = np.full(returns.shape[0], np.nan)
+        wealth = np.prod(np.where(valid, 1.0 + returns, 1.0), axis=1)
+    return _RowStats(
+        count=count,
+        mean=mean,
+        std=_row_std(returns),
+        excess_mean=excess_mean,
+        excess_std=_row_std(excess),
+        downside=np.sqrt(_row_mean(np.minimum(excess, 0.0) ** 2, valid)),
+        best=_row_extreme(returns, valid, maximum=True),
+        worst=_row_extreme(returns, valid, maximum=False),
+        win_rate=_row_win_rate(returns, valid, count),
+        profit_factor=_row_profit_factor(returns),
+        skew=_row_skew(returns, valid),
+        kurtosis=_row_kurtosis(returns, valid),
+        max_drawdown=max_drawdown_rows(
+            prices,
+            baseline=drawdown_baseline,
+            from_returns=kind == "returns",
+        ),
+        wealth=wealth,
+        periods=periods,
+        first=first,
+        last=last,
+        first_price=first_price,
+    )
+
+
+def _row_stats_numba(
+    backend: Any,
+    returns: FloatArray,
+    prices: FloatArray,
+    *,
+    kind: Kind,
+    drawdown_baseline: BaselinePolicy,
+    rate: float,
+) -> _RowStats:
+    """Compute per-row statistics with the fused optional kernel.
+
+    For return input the kernel derives wealth from the returns, so the
+    ``prices`` argument is an unused same-shaped placeholder; a reconstructed
+    price matrix is never allocated on this path.
+    """
+    (
+        count,
+        mean,
+        std,
+        excess_mean,
+        excess_std,
+        downside,
+        best,
+        worst,
+        win_rate,
+        profit_factor,
+        skew,
+        kurtosis,
+        max_drawdown,
+        wealth,
+        periods,
+        first,
+        last,
+        first_price,
+    ) = backend.batch_row_stats(
+        returns,
+        prices,
+        rate,
+        kind == "returns",
+        drawdown_baseline == "explicit",
+    )
+    return _RowStats(
+        count=count,
+        mean=mean,
+        std=std,
+        excess_mean=excess_mean,
+        excess_std=excess_std,
+        downside=downside,
+        best=best,
+        worst=worst,
+        win_rate=win_rate,
+        profit_factor=profit_factor,
+        skew=skew,
+        kurtosis=kurtosis,
+        max_drawdown=max_drawdown,
+        wealth=wealth,
+        periods=periods,
+        first=first,
+        last=last,
+        first_price=first_price,
+    )
 
 
 def _row_extreme(values: FloatArray, mask: np.ndarray, *, maximum: bool) -> FloatArray:
@@ -293,48 +509,3 @@ def _row_profit_factor(values: FloatArray) -> FloatArray:
         result[losses > 0] = wins[losses > 0] / losses[losses > 0]
     result[(losses == 0) & (wins == 0)] = 0.0
     return result
-
-
-def _batch_growth(
-    returns: FloatArray,
-    prices: FloatArray,
-    dates: DateArray,
-    *,
-    kind: Kind,
-    annualization: float,
-    cagr_basis: CagrBasis,
-) -> tuple[FloatArray, FloatArray]:
-    """Return total return and CAGR for every row."""
-    if kind == "prices":
-        price_valid = ~np.isnan(prices)
-        price_count = _row_count(price_valid)
-        first, last = _row_endpoints(price_valid)
-        rows = np.arange(prices.shape[0])
-        first_price = prices[rows, first]
-        last_price = prices[rows, last]
-        with np.errstate(invalid="ignore", divide="ignore"):
-            wealth = last_price / first_price
-        total = wealth - 1.0
-        total[(price_count < _MIN_OBSERVATIONS) | (first_price <= 0)] = np.nan
-        periods = price_count - 1.0
-        first_date, last_date = first, last
-    else:
-        valid = ~np.isnan(returns)
-        count = _row_count(valid)
-        wealth = np.prod(np.where(valid, 1.0 + returns, 1.0), axis=1)
-        total = np.full(returns.shape[0], np.nan, dtype=np.float64)
-        total[count > 0] = wealth[count > 0] - 1.0
-        periods = count
-        first_date, last_date = _row_endpoints(valid)
-    if cagr_basis == "calendar":
-        seconds = (dates[last_date] - dates[first_date]) / np.timedelta64(1, "s")
-        years = seconds.astype(np.float64) / (365.25 * 86_400.0)
-    else:
-        years = periods / annualization
-    growth_rate = np.full(returns.shape[0], np.nan, dtype=np.float64)
-    usable = (years > 0) & np.isfinite(wealth) & (wealth >= 0) & (periods > 0)
-    if kind == "prices":
-        usable = usable & (first_price > 0)
-    with np.errstate(invalid="ignore", divide="ignore"):
-        growth_rate[usable] = wealth[usable] ** (1.0 / years[usable]) - 1.0
-    return total, growth_rate
