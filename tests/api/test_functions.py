@@ -9,6 +9,7 @@ import pandas as pd
 import pytest
 
 import metriq as fs
+from metriq.api.registry import METRIC_SPECS, MetricSpec
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -74,11 +75,48 @@ def test_raw_functions_match_prepared_functions(
     assert function(prices, dates, kind="prices") == method(prepared)
 
 
-def test_all_metric_values_are_finite(prepared: fs.Prepared) -> None:
-    """The canonical fixture yields defined values for every scalar metric."""
-    values = prepared.metrics()
-    assert list(values) == list(fs.METRIC_NAMES)
-    assert all(np.isfinite(value) for value in values.values())
+def test_metric_names_match_registry() -> None:
+    """The lazy namespace follows registry order exactly."""
+    assert tuple(spec.name for spec in METRIC_SPECS) == fs.METRIC_NAMES
+
+
+@pytest.mark.parametrize("spec", METRIC_SPECS, ids=lambda spec: spec.name)
+def test_short_sample_results_are_documented(prepared: fs.Prepared, spec: MetricSpec) -> None:
+    """Every metric returns its documented result on the canonical fixture."""
+    value = spec.function(prepared)
+    assert isinstance(value, float)
+    if spec.short_sample == "nan":
+        assert np.isnan(value)
+    else:
+        assert np.isfinite(value)
+
+
+@pytest.mark.parametrize("spec", METRIC_SPECS, ids=lambda spec: spec.name)
+def test_registry_method_matches_function(prepared: fs.Prepared, spec: MetricSpec) -> None:
+    """Prepared methods and canonical functions share one implementation."""
+    method = getattr(prepared, spec.name)
+    np.testing.assert_allclose(method(), spec.function(prepared), equal_nan=True)
+
+
+@pytest.mark.parametrize("spec", METRIC_SPECS, ids=lambda spec: spec.name)
+def test_registry_function_accepts_raw(
+    prices: np.ndarray,
+    dates: np.ndarray,
+    prepared: fs.Prepared,
+    spec: MetricSpec,
+) -> None:
+    """Every registered function accepts raw values plus dates."""
+    function = getattr(fs, spec.name)
+    raw = function(prices, dates, kind="prices")
+    expected = function(prepared)
+    np.testing.assert_allclose(raw, expected, equal_nan=True)
+
+
+def test_warmup_metrics_defined_on_long_fixture(long_prepared: fs.Prepared) -> None:
+    """Lookback metrics become defined once enough history is available."""
+    assert np.isfinite(long_prepared.anchored_cagr(years=1))
+    assert np.isfinite(long_prepared.twelve_month_win_rate())
+    assert np.isfinite(long_prepared.win_year_rate())
 
 
 def test_prepared_function_ignores_dates_and_rejects_conflicts(prepared: fs.Prepared) -> None:
@@ -127,6 +165,21 @@ def test_rf_series_is_subtracted_per_period(prices: np.ndarray, dates: np.ndarra
     excess = fs.to_excess_returns(prepared)
     np.testing.assert_allclose(excess, prepared.returns - rf, equal_nan=True)
     assert prepared.sharpe() == fs.sharpe(prepared)
+
+
+def test_window_functions_cover_since_and_months(prepared: fs.Prepared) -> None:
+    """Trailing-window options reach the core branches."""
+    assert np.isfinite(fs.window_return(prepared, since="month"))
+    assert np.isfinite(fs.window_return(prepared, since="year"))
+    assert np.isfinite(fs.window_cagr(prepared, months=3))
+
+
+def test_scalar_rf_metrics_reject_series(prepared: fs.Prepared) -> None:
+    """Metrics whose core accepts only a scalar rf reject a per-period series."""
+    rf = np.full(prepared.n_obs, 0.01)
+    for name in ("recovery_factor", "serenity_index", "ulcer_performance_index"):
+        with pytest.raises(TypeError, match="scalar risk-free"):
+            getattr(fs, name)(prepared, rf=rf)
 
 
 def test_annualize_false_returns_period_values(prepared: fs.Prepared) -> None:

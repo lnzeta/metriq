@@ -8,7 +8,7 @@ implementation.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 import numpy as np
 
@@ -29,7 +29,13 @@ if TYPE_CHECKING:
     from metriq.core.dates import Frequency
     from metriq.core.drawdown import BaselinePolicy, EpisodePolicy
     from metriq.core.inference import SharpeConfidenceInterval
-    from metriq.core.metrics import CagrBasis, CvarMethod, ZeroRisk
+    from metriq.core.metrics import (
+        CagrBasis,
+        CvarMethod,
+        WinRateDenominator,
+        ZeroLoss,
+        ZeroRisk,
+    )
 
 type RfValue = float | FloatArray
 
@@ -427,6 +433,272 @@ class Prepared:
             threshold=threshold,
             sample_weight=sample_weight,
         )
+
+    def adjusted_sortino(
+        self,
+        rf: float | object | None = None,
+        *,
+        annualize: bool = True,
+        smart: bool = False,
+        smart_penalty: float | None = None,
+    ) -> float:
+        """Return the adjusted Sortino ratio."""
+        from metriq.api.functions import adjusted_sortino  # noqa: PLC0415
+
+        return adjusted_sortino(
+            self,
+            rf=rf,
+            annualize=annualize,
+            smart=smart,
+            smart_penalty=smart_penalty,
+        )
+
+    def omega(self, *, required_return: float = 0.0) -> float:
+        """Return the Omega ratio."""
+        from metriq.api.functions import omega  # noqa: PLC0415
+
+        return omega(self, required_return=required_return)
+
+    def gain_to_pain_ratio(self, *, freq: Frequency | None = None) -> float:
+        """Return Schwager's gain-to-pain ratio."""
+        from metriq.api.functions import gain_to_pain_ratio  # noqa: PLC0415
+
+        return gain_to_pain_ratio(self, freq=freq)
+
+    def avg_up_return(self) -> float:
+        """Return the mean positive return."""
+        from metriq.api.functions import avg_up_return  # noqa: PLC0415
+
+        return avg_up_return(self)
+
+    def avg_down_return(self) -> float:
+        """Return the mean non-positive return."""
+        from metriq.api.functions import avg_down_return  # noqa: PLC0415
+
+        return avg_down_return(self)
+
+    def positive_share(self, *, exclude_first: bool = False) -> float:
+        """Return the share of positive observations."""
+        from metriq.api.functions import positive_share  # noqa: PLC0415
+
+        return positive_share(self, exclude_first=exclude_first)
+
+    def win_year_rate(
+        self,
+        *,
+        exclude_first: bool = False,
+        denominator: WinRateDenominator = "observed",
+        compounded: bool = True,
+    ) -> float:
+        """Return the share of positive calendar-year returns."""
+        from metriq.api.functions import win_year_rate  # noqa: PLC0415
+
+        return win_year_rate(
+            self,
+            exclude_first=exclude_first,
+            denominator=denominator,
+            compounded=compounded,
+        )
+
+    def twelve_month_win_rate(self, *, resampled: bool = False) -> float:
+        """Return the share of positive rolling twelve-month returns."""
+        from metriq.api.functions import twelve_month_win_rate  # noqa: PLC0415
+
+        return twelve_month_win_rate(self, resampled=resampled)
+
+    def autocorr_penalty(self) -> float:
+        """Return the autocorrelation penalty factor."""
+        from metriq.api.functions import autocorr_penalty  # noqa: PLC0415
+
+        return autocorr_penalty(self)
+
+    def exposure(self) -> float:
+        """Return the share of periods with a non-zero return."""
+        from metriq.api.functions import exposure  # noqa: PLC0415
+
+        return exposure(self)
+
+    def avg_win_return(
+        self,
+        *,
+        freq: Frequency | None = None,
+        compounded: bool = True,
+    ) -> float:
+        """Return the mean strictly positive return."""
+        from metriq.api.functions import avg_win_return  # noqa: PLC0415
+
+        return avg_win_return(self, freq=freq, compounded=compounded)
+
+    def avg_loss_return(
+        self,
+        *,
+        freq: Frequency | None = None,
+        compounded: bool = True,
+    ) -> float:
+        """Return the mean strictly negative return."""
+        from metriq.api.functions import avg_loss_return  # noqa: PLC0415
+
+        return avg_loss_return(self, freq=freq, compounded=compounded)
+
+    def payoff_ratio(self) -> float:
+        """Return the average win over the absolute average loss."""
+        from metriq.api.functions import payoff_ratio  # noqa: PLC0415
+
+        return payoff_ratio(self)
+
+    def win_loss_ratio(self) -> float:
+        """Return the win-loss ratio."""
+        from metriq.api.functions import win_loss_ratio  # noqa: PLC0415
+
+        return win_loss_ratio(self)
+
+    def tail_ratio(self, *, cutoff: float = 0.95) -> float:
+        """Return the upper-tail to lower-tail ratio."""
+        from metriq.api.functions import tail_ratio  # noqa: PLC0415
+
+        return tail_ratio(self, cutoff=cutoff)
+
+    def outlier_win_ratio(self, *, quantile: float = 0.99) -> float:
+        """Return the upper-outlier ratio."""
+        from metriq.api.functions import outlier_win_ratio  # noqa: PLC0415
+
+        return outlier_win_ratio(self, quantile=quantile)
+
+    def outlier_loss_ratio(self, *, quantile: float = 0.01) -> float:
+        """Return the lower-outlier ratio."""
+        from metriq.api.functions import outlier_loss_ratio  # noqa: PLC0415
+
+        return outlier_loss_ratio(self, quantile=quantile)
+
+    def common_sense_ratio(self, *, zero_loss: ZeroLoss = "inf") -> float:
+        """Return the common-sense ratio."""
+        from metriq.api.functions import common_sense_ratio  # noqa: PLC0415
+
+        return common_sense_ratio(self, zero_loss=zero_loss)
+
+    def cpc_index(self, *, zero_loss: ZeroLoss = "inf") -> float:
+        """Return the CPC index."""
+        from metriq.api.functions import cpc_index  # noqa: PLC0415
+
+        return cpc_index(self, zero_loss=zero_loss)
+
+    def recovery_factor(self, rf: float | object | None = None) -> float:
+        """Return the recovery factor."""
+        from metriq.api.functions import recovery_factor  # noqa: PLC0415
+
+        return recovery_factor(self, rf=rf)
+
+    def ulcer_index(self) -> float:
+        """Return the Ulcer Index."""
+        from metriq.api.functions import ulcer_index  # noqa: PLC0415
+
+        return ulcer_index(self)
+
+    def serenity_index(self, rf: float | object | None = None) -> float:
+        """Return the Serenity Index."""
+        from metriq.api.functions import serenity_index  # noqa: PLC0415
+
+        return serenity_index(self, rf=rf)
+
+    def window_return(
+        self,
+        *,
+        months: int | None = None,
+        since: Literal["month", "year"] | None = None,
+        compounded: bool = True,
+    ) -> float:
+        """Return the return over a trailing calendar window."""
+        from metriq.api.functions import window_return  # noqa: PLC0415
+
+        return window_return(self, months=months, since=since, compounded=compounded)
+
+    def window_cagr(self, *, months: int | None = None, compounded: bool = True) -> float:
+        """Return the CAGR over a trailing calendar-month window."""
+        from metriq.api.functions import window_cagr  # noqa: PLC0415
+
+        return window_cagr(self, months=months, compounded=compounded)
+
+    def anchored_cagr(self, *, years: int = 1) -> float:
+        """Return a CAGR from a calendar anchor to the last price."""
+        from metriq.api.functions import anchored_cagr  # noqa: PLC0415
+
+        return anchored_cagr(self, years=years)
+
+    def expected_return(
+        self,
+        *,
+        freq: Frequency | None = None,
+        compounded: bool = True,
+    ) -> float:
+        """Return the geometric mean return per period."""
+        from metriq.api.functions import expected_return  # noqa: PLC0415
+
+        return expected_return(self, freq=freq, compounded=compounded)
+
+    def avg_nonzero_return(self) -> float:
+        """Return the mean return excluding exact zeros."""
+        from metriq.api.functions import avg_nonzero_return  # noqa: PLC0415
+
+        return avg_nonzero_return(self)
+
+    def profit_ratio(self) -> float:
+        """Return the profit ratio."""
+        from metriq.api.functions import profit_ratio  # noqa: PLC0415
+
+        return profit_ratio(self)
+
+    def risk_return_ratio(self) -> float:
+        """Return the mean return over sample volatility."""
+        from metriq.api.functions import risk_return_ratio  # noqa: PLC0415
+
+        return risk_return_ratio(self)
+
+    def ulcer_performance_index(self, rf: float | object | None = None) -> float:
+        """Return the Ulcer Performance Index."""
+        from metriq.api.functions import ulcer_performance_index  # noqa: PLC0415
+
+        return ulcer_performance_index(self, rf=rf)
+
+    def risk_adjusted_return(
+        self,
+        rf: float | object | None = None,
+        *,
+        cagr_periods: float | None = None,
+        compounded: bool = True,
+    ) -> float:
+        """Return the CAGR of excess returns divided by exposure."""
+        from metriq.api.functions import risk_adjusted_return  # noqa: PLC0415
+
+        return risk_adjusted_return(
+            self,
+            rf=rf,
+            cagr_periods=cagr_periods,
+            compounded=compounded,
+        )
+
+    def kelly_criterion(self) -> float:
+        """Return the fixed-odds Kelly fraction."""
+        from metriq.api.functions import kelly_criterion  # noqa: PLC0415
+
+        return kelly_criterion(self)
+
+    def risk_of_ruin(self) -> float:
+        """Return the gambler's-ruin probability."""
+        from metriq.api.functions import risk_of_ruin  # noqa: PLC0415
+
+        return risk_of_ruin(self)
+
+    def consecutive_wins(self) -> float:
+        """Return the longest run of strictly positive returns."""
+        from metriq.api.functions import consecutive_wins  # noqa: PLC0415
+
+        return consecutive_wins(self)
+
+    def consecutive_losses(self) -> float:
+        """Return the longest run of strictly negative returns."""
+        from metriq.api.functions import consecutive_losses  # noqa: PLC0415
+
+        return consecutive_losses(self)
 
     def probabilistic_sharpe_ratio(self, *, risk_free_rate: float = 0.0) -> float:
         """Return the probabilistic Sharpe ratio against a zero benchmark."""

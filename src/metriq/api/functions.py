@@ -7,7 +7,7 @@ wrappers around these functions, so the two entry points can never drift.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Literal, cast
 
 import numpy as np
 
@@ -28,6 +28,16 @@ if TYPE_CHECKING:
     from metriq.core.types import FloatArray
 
 _DEFAULT_ANNUALIZATION = 252.0
+
+
+def _scalar_rf(data: Prepared, rf: float | object | None) -> float:
+    """Return a finite scalar risk-free rate for scalar-only core metrics."""
+    value = data.rf if rf is None else rf
+    array = np.asarray(value, dtype=np.float64)
+    if array.ndim != 0:
+        msg = "this metric requires a scalar risk-free rate"
+        raise TypeError(msg)
+    return float(array.item())
 
 
 def _override_prepared(
@@ -1116,6 +1126,563 @@ def cvar(
         confidence=confidence,
         method=method,
     )
+
+
+def adjusted_sortino(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    rf: float | object | None = None,
+    name: str | None = None,
+    annualize: bool = True,
+    smart: bool = False,
+    smart_penalty: float | None = None,
+) -> float:
+    """Return the adjusted Sortino ratio."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=rf, name=name)
+    return core_metrics.adjusted_sortino(
+        prepared.returns,
+        prepared.rf,
+        annualization=prepared.annualization,
+        annualize=annualize,
+        smart=smart,
+        smart_penalty=smart_penalty,
+    )
+
+
+def omega(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    rf: float | object | None = None,
+    name: str | None = None,
+    required_return: float = 0.0,
+) -> float:
+    """Return the Omega ratio."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=rf, name=name)
+    return core_metrics.omega(
+        prepared.returns,
+        prepared.rf,
+        required_return=required_return,
+        annualization=prepared.annualization,
+    )
+
+
+def gain_to_pain_ratio(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    freq: Frequency | None = None,
+) -> float:
+    """Return Schwager's gain-to-pain ratio."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    return core_metrics.gain_to_pain_ratio(prepared.returns, prepared.dates, freq=freq)
+
+
+def avg_up_return(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+) -> float:
+    """Return the mean positive return."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    return core_metrics.avg_up_return(prepared.returns)
+
+
+def avg_down_return(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+) -> float:
+    """Return the mean non-positive return."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    return core_metrics.avg_down_return(prepared.returns)
+
+
+def positive_share(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    exclude_first: bool = False,
+) -> float:
+    """Return the share of positive observations."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    return core_metrics.positive_share(prepared.returns, exclude_first=exclude_first)
+
+
+def win_year_rate(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    exclude_first: bool = False,
+    denominator: core_metrics.WinRateDenominator = "observed",
+    compounded: bool = True,
+) -> float:
+    """Return the share of positive calendar-year returns."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    yearly = core_periods.yearly_returns(
+        prepared.returns,
+        prepared.dates,
+        compounded=compounded,
+    ).values
+    return core_metrics.win_year_rate(
+        yearly,
+        exclude_first=exclude_first,
+        denominator=denominator,
+    )
+
+
+def twelve_month_win_rate(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    resampled: bool = False,
+) -> float:
+    """Return the share of positive rolling twelve-month returns."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    return core_metrics.twelve_month_win_rate(
+        prepared.prices,
+        prepared.dates,
+        resampled=resampled,
+    )
+
+
+def autocorr_penalty(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+) -> float:
+    """Return the autocorrelation penalty factor."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    return core_metrics.autocorr_penalty(prepared.returns)
+
+
+def exposure(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+) -> float:
+    """Return the share of periods with a non-zero return."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    return core_metrics.exposure(prepared.returns)
+
+
+def avg_win_return(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    freq: Frequency | None = None,
+    compounded: bool = True,
+) -> float:
+    """Return the mean strictly positive return."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    return core_metrics.avg_win_return(
+        prepared.returns,
+        prepared.dates,
+        freq=freq,
+        compounded=compounded,
+    )
+
+
+def avg_loss_return(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    freq: Frequency | None = None,
+    compounded: bool = True,
+) -> float:
+    """Return the mean strictly negative return."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    return core_metrics.avg_loss_return(
+        prepared.returns,
+        prepared.dates,
+        freq=freq,
+        compounded=compounded,
+    )
+
+
+def payoff_ratio(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+) -> float:
+    """Return the average win over the absolute average loss."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    return core_metrics.payoff_ratio(prepared.returns)
+
+
+def win_loss_ratio(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+) -> float:
+    """Return the win-loss ratio."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    return core_metrics.win_loss_ratio(prepared.returns)
+
+
+def tail_ratio(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    cutoff: float = 0.95,
+) -> float:
+    """Return the upper-tail to lower-tail ratio."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    return core_metrics.tail_ratio(prepared.returns, cutoff=cutoff)
+
+
+def outlier_win_ratio(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    quantile: float = 0.99,
+) -> float:
+    """Return the upper-outlier ratio."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    return core_metrics.outlier_win_ratio(prepared.returns, quantile=quantile)
+
+
+def outlier_loss_ratio(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    quantile: float = 0.01,
+) -> float:
+    """Return the lower-outlier ratio."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    return core_metrics.outlier_loss_ratio(prepared.returns, quantile=quantile)
+
+
+def common_sense_ratio(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    zero_loss: core_metrics.ZeroLoss = "inf",
+) -> float:
+    """Return the common-sense ratio."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    return core_metrics.common_sense_ratio(prepared.returns, zero_loss=zero_loss)
+
+
+def cpc_index(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    zero_loss: core_metrics.ZeroLoss = "inf",
+) -> float:
+    """Return the CPC index."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    return core_metrics.cpc_index(prepared.returns, zero_loss=zero_loss)
+
+
+def recovery_factor(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    rf: float | object | None = None,
+    name: str | None = None,
+) -> float:
+    """Return the recovery factor."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=rf, name=name)
+    return core_metrics.recovery_factor(prepared.returns, _scalar_rf(prepared, rf))
+
+
+def ulcer_index(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+) -> float:
+    """Return the Ulcer Index."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    return core_metrics.ulcer_index(prepared.returns)
+
+
+def serenity_index(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    rf: float | object | None = None,
+    name: str | None = None,
+) -> float:
+    """Return the Serenity Index."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=rf, name=name)
+    return core_metrics.serenity_index(prepared.returns, _scalar_rf(prepared, rf))
+
+
+def window_return(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    months: int | None = None,
+    since: Literal["month", "year"] | None = None,
+    compounded: bool = True,
+) -> float:
+    """Return the compounded return over a trailing calendar window."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    if months is None and since is None:
+        months = 1
+    return core_metrics.window_return(
+        prepared.returns,
+        prepared.dates,
+        months=months,
+        since=since,
+        compounded=compounded,
+    )
+
+
+def window_cagr(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    months: int | None = None,
+    compounded: bool = True,
+) -> float:
+    """Return the CAGR over a trailing calendar-month window."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    if months is None:
+        months = 1
+    return core_metrics.window_cagr(
+        prepared.returns,
+        prepared.dates,
+        months=months,
+        compounded=compounded,
+        annualization=prepared.annualization,
+    )
+
+
+def anchored_cagr(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    years: int = 1,
+) -> float:
+    """Return a CAGR from a calendar anchor to the last price."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    return core_metrics.anchored_cagr(
+        prepared.prices,
+        prepared.dates,
+        years,
+        annualization=prepared.annualization,
+    )
+
+
+def expected_return(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    freq: Frequency | None = None,
+    compounded: bool = True,
+) -> float:
+    """Return the geometric mean return per period."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    return core_metrics.expected_return(
+        prepared.returns,
+        prepared.dates,
+        freq=freq,
+        compounded=compounded,
+    )
+
+
+def avg_nonzero_return(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+) -> float:
+    """Return the mean return excluding exact zeros."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    return core_metrics.avg_nonzero_return(prepared.returns)
+
+
+def profit_ratio(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+) -> float:
+    """Return the profit ratio."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    return core_metrics.profit_ratio(prepared.returns)
+
+
+def risk_return_ratio(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+) -> float:
+    """Return the mean return over sample volatility."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    return core_metrics.risk_return_ratio(prepared.returns)
+
+
+def ulcer_performance_index(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    rf: float | object | None = None,
+    name: str | None = None,
+) -> float:
+    """Return the Ulcer Performance Index."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=rf, name=name)
+    return core_metrics.ulcer_performance_index(prepared.returns, _scalar_rf(prepared, rf))
+
+
+def risk_adjusted_return(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    rf: float | object | None = None,
+    name: str | None = None,
+    cagr_periods: float | None = None,
+    compounded: bool = True,
+) -> float:
+    """Return the CAGR of excess returns divided by exposure."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=rf, name=name)
+    return core_metrics.risk_adjusted_return(
+        prepared.returns,
+        prepared.rf,
+        annualization=prepared.annualization,
+        cagr_periods=prepared.annualization if cagr_periods is None else cagr_periods,
+        compounded=compounded,
+    )
+
+
+def kelly_criterion(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+) -> float:
+    """Return the fixed-odds Kelly fraction."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    return core_metrics.kelly_criterion(prepared.returns)
+
+
+def risk_of_ruin(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+) -> float:
+    """Return the gambler's-ruin probability."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    return core_metrics.risk_of_ruin(prepared.returns)
+
+
+def consecutive_wins(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+) -> float:
+    """Return the longest run of strictly positive returns."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    return float(core_metrics.consecutive_wins(prepared.returns))
+
+
+def consecutive_losses(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+) -> float:
+    """Return the longest run of strictly negative returns."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    return float(core_metrics.consecutive_losses(prepared.returns))
 
 
 def to_returns(

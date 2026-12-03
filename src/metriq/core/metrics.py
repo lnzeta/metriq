@@ -1438,6 +1438,7 @@ def avg_nonzero_return(returns: object) -> float:
         The mean of non-zero returns, or NaN when every observation is zero.
     """
     observed = _as_values(returns)
+    observed = observed[~np.isnan(observed)]
     nonzero = observed[observed != 0.0]
     return float(nonzero.mean()) if nonzero.size else float("nan")
 

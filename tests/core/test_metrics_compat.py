@@ -318,6 +318,7 @@ def test_avg_nonzero_and_period_averages() -> None:
     values = np.array([0.10, 0.0, -0.05, 0.02])
     assert avg_nonzero_return(values) == pytest.approx(np.mean([0.10, -0.05, 0.02]))
     assert np.isnan(avg_nonzero_return([0.0, 0.0]))
+    assert avg_nonzero_return([np.nan, 0.10, 0.0, -0.05]) == pytest.approx(0.025)
     assert avg_win_return(values) == pytest.approx(0.06)
     assert avg_loss_return(values) == pytest.approx(-0.05)
     assert avg_win_return(values, MONTH_DATES[:4], freq="month") == pytest.approx(0.06)

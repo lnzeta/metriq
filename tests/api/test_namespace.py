@@ -4,12 +4,20 @@ from __future__ import annotations
 
 from typing import cast
 
+import numpy as np
 import pytest
 
 import metriq as fs
 from metriq.api import namespace
 
 pytestmark = pytest.mark.unit
+
+
+def _assert_mappings_equal(left: dict[str, float], right: dict[str, float]) -> None:
+    """Compare metric mappings while treating NaN as equal."""
+    assert left.keys() == right.keys()
+    for key, value in left.items():
+        np.testing.assert_allclose(value, right[key], equal_nan=True)
 
 
 def test_namespace_is_lazy_and_caches(
@@ -42,7 +50,7 @@ def test_namespace_mapping_interface(prepared: fs.Prepared) -> None:
     assert metrics.cagr == fs.cagr(prepared)
     assert metrics.volatility == fs.volatility(prepared)
     assert set(metrics.keys()) == set(fs.METRIC_NAMES)
-    assert dict(metrics.items()) == prepared.metrics()
+    _assert_mappings_equal(dict(metrics.items()), prepared.metrics())
     assert "cagr" in dir(metrics)
 
 
@@ -68,8 +76,8 @@ def test_select_preserves_request_order(prepared: fs.Prepared) -> None:
 
 def test_select_all_and_mapping_equivalence(prepared: fs.Prepared) -> None:
     """Selecting all metrics equals the full metrics mapping."""
-    assert prepared.metrics() == prepared.metrics(names=list(fs.METRIC_NAMES))
-    assert prepared.metrics() == dict(fs.metrics(prepared))
+    _assert_mappings_equal(prepared.metrics(), prepared.metrics(names=list(fs.METRIC_NAMES)))
+    _assert_mappings_equal(prepared.metrics(), dict(fs.metrics(prepared)))
 
 
 def test_select_rejects_bad_names(prepared: fs.Prepared) -> None:

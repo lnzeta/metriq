@@ -32,6 +32,9 @@ dist/
 *.whl
 *.tar.gz
 
+# Local scratch space
+tmp/
+
 # Editor and OS noise
 .vscode/
 .idea/

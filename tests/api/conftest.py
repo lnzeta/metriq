@@ -32,3 +32,23 @@ def prices() -> np.ndarray:
 def prepared(prices: np.ndarray, dates: np.ndarray) -> fs.Prepared:
     """A prepared price series."""
     return fs.prepare(prices, dates=dates, kind="prices", name="NAV")
+
+
+@pytest.fixture
+def long_dates() -> np.ndarray:
+    """Return three years of consecutive dates."""
+    return make_dates(3 * 365)
+
+
+@pytest.fixture
+def long_prices(long_dates: np.ndarray) -> np.ndarray:
+    """Return a deterministic three-year price path with gains and losses."""
+    rng = np.random.default_rng(20240101)
+    returns = rng.normal(0.0003, 0.01, long_dates.size)
+    return 100.0 * np.cumprod(1.0 + returns)
+
+
+@pytest.fixture
+def long_prepared(long_prices: np.ndarray, long_dates: np.ndarray) -> fs.Prepared:
+    """Return a prepared three-year price series."""
+    return fs.prepare(long_prices, dates=long_dates, kind="prices", name="NAV")

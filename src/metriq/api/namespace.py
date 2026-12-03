@@ -2,48 +2,18 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Iterator, Mapping
 from typing import TYPE_CHECKING
 
-from metriq.api import functions
+from metriq.api.registry import METRIC_SPECS
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
     from metriq.api.prepared import Prepared
+    from metriq.api.registry import MetricFunction
 
-type MetricFunction = Callable[[Prepared], float]
-
-METRIC_FUNCTIONS: dict[str, MetricFunction] = {
-    "cagr": functions.cagr,
-    "mean": functions.mean,
-    "volatility": functions.volatility,
-    "sharpe": functions.sharpe,
-    "sortino": functions.sortino,
-    "calmar": functions.calmar,
-    "max_drawdown": functions.max_drawdown,
-    "total_return": functions.total_return,
-    "skew": functions.skew,
-    "kurtosis": functions.kurtosis,
-    "best": functions.best,
-    "worst": functions.worst,
-    "win_rate": functions.win_rate,
-    "profit_factor": functions.profit_factor,
-    "var": functions.var,
-    "cvar": functions.cvar,
-    "downside_risk": functions.downside_risk,
-    "stability": functions.stability,
-    "evar": functions.evar,
-    "edar": functions.edar,
-    "dar": functions.dar,
-    "cdar": functions.cdar,
-    "gini": functions.gini,
-    "mad": functions.mad,
-    "entropic_risk": functions.entropic_risk,
-    "first_lower_partial_moment": functions.first_lower_partial_moment,
-    "fourth_lower_partial_moment": functions.fourth_lower_partial_moment,
-    "probabilistic_sharpe_ratio": functions.probabilistic_sharpe_ratio,
-}
+METRIC_FUNCTIONS: dict[str, MetricFunction] = {spec.name: spec.function for spec in METRIC_SPECS}
 
 METRIC_NAMES: tuple[str, ...] = tuple(METRIC_FUNCTIONS)
 
