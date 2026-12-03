@@ -257,6 +257,14 @@ def test_drawdown_structure(prepared: fs.Prepared) -> None:
         assert detail.length == detail.length_days
         assert detail.depth <= 0
         assert detail.clean_depth is None
+    summary = result.summary
+    assert summary is not None
+    assert summary.max_drawdown == result.max_drawdown
+    assert result.avg_drawdown == pytest.approx(np.mean(result.episodes.depth))
+    assert result.avg_length_days == pytest.approx(np.mean(result.episodes.length))
+    assert result.longest_length_days == float(np.max(result.episodes.length))
+    assert fs.avg_drawdown(prepared) == pytest.approx(result.avg_drawdown)
+    assert fs.avg_drawdown_days(prepared) == pytest.approx(result.avg_length_days)
 
 
 def test_drawdown_clean_depth_and_explicit_policies() -> None:
@@ -287,6 +295,12 @@ def test_drawdown_without_episodes() -> None:
     assert len(result) == 0
     assert result.details == ()
     assert result.max_drawdown == 0.0
+    assert result.summary is None
+    assert np.isnan(result.avg_drawdown)
+    assert np.isnan(result.avg_length_days)
+    assert np.isnan(result.longest_length_days)
+    assert np.isnan(fs.avg_drawdown(prepared))
+    assert np.isnan(fs.avg_drawdown_days(prepared))
 
 
 def test_metrics_requires_prepared() -> None:

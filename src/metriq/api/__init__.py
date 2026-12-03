@@ -17,6 +17,8 @@ from metriq.api.functions import (
     annualized_information_ratio,
     autocorr_penalty,
     avg_down_return,
+    avg_drawdown,
+    avg_drawdown_days,
     avg_loss_return,
     avg_nonzero_return,
     avg_up_return,
@@ -110,7 +112,7 @@ from metriq.api.prepare import prepare
 from metriq.api.prepared import Prepared
 from metriq.core.batch import BatchMetrics
 from metriq.core.benchmark import BattingAverage
-from metriq.core.drawdown import DrawdownEpisodes
+from metriq.core.drawdown import DrawdownEpisodes, DrawdownSummary
 from metriq.core.inference import SharpeConfidenceInterval, SharpeDifferenceTest
 
 __all__ = [
@@ -121,6 +123,7 @@ __all__ = [
     "Drawdown",
     "DrawdownDetail",
     "DrawdownEpisodes",
+    "DrawdownSummary",
     "Metrics",
     "Prepared",
     "SharpeConfidenceInterval",
@@ -132,6 +135,8 @@ __all__ = [
     "annualized_information_ratio",
     "autocorr_penalty",
     "avg_down_return",
+    "avg_drawdown",
+    "avg_drawdown_days",
     "avg_loss_return",
     "avg_nonzero_return",
     "avg_up_return",

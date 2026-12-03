@@ -1257,6 +1257,61 @@ def calmar(
     )
 
 
+def _drawdown_episodes(
+    prepared: Prepared,
+    *,
+    baseline: core_drawdown.BaselinePolicy,
+    episode_policy: core_drawdown.EpisodePolicy,
+) -> core_drawdown.DrawdownEpisodes:
+    """Return episodes for an aggregate drawdown statistic."""
+    result = core_drawdown.drawdown_result(
+        prepared.prices,
+        prepared.dates,
+        baseline=baseline,
+        episode_policy=episode_policy,
+        from_returns=prepared.kind == "returns",
+    )
+    return result.episodes
+
+
+def avg_drawdown(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    name: str | None = None,
+    baseline: core_drawdown.BaselinePolicy = "running_max",
+    episode_policy: core_drawdown.EpisodePolicy = "recovery",
+) -> float:
+    """Return the mean drawdown episode depth."""
+    prepared = _resolve(data, dates, kind=kind, annualization=None, rf=None, name=name)
+    episodes = _drawdown_episodes(
+        prepared,
+        baseline=baseline,
+        episode_policy=episode_policy,
+    )
+    return core_drawdown.avg_drawdown(episodes)
+
+
+def avg_drawdown_days(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    name: str | None = None,
+    baseline: core_drawdown.BaselinePolicy = "running_max",
+    episode_policy: core_drawdown.EpisodePolicy = "recovery",
+) -> float:
+    """Return the mean drawdown episode length in calendar days."""
+    prepared = _resolve(data, dates, kind=kind, annualization=None, rf=None, name=name)
+    episodes = _drawdown_episodes(
+        prepared,
+        baseline=baseline,
+        episode_policy=episode_policy,
+    )
+    return core_drawdown.avg_drawdown_days(episodes)
+
+
 def max_drawdown(
     data: object,
     dates: object | None = None,
