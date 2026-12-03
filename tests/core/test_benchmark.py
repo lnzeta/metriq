@@ -10,6 +10,7 @@ import pytest
 
 from metriq.core.benchmark import (
     BattingAverage,
+    active_premium,
     alpha_beta,
     batting_average,
     beta_fragility_heuristic,
@@ -18,7 +19,9 @@ from metriq.core.benchmark import (
     down_capture,
     downside_risk,
     excess_sharpe,
+    m_squared,
     stability_of_timeseries,
+    tracking_error,
     up_alpha_beta,
     up_capture,
     up_down_capture,
@@ -324,3 +327,79 @@ def test_alpha_beta_handles_two_observations() -> None:
     alpha, beta = alpha_beta(np.array([0.02, 0.04]), np.array([0.01, 0.02]))
     assert beta == pytest.approx(2.0)
     assert alpha == pytest.approx(0.0)
+
+
+def test_tracking_error_hand_computed() -> None:
+    """Tracking error is the sample deviation of active returns."""
+    returns = np.array([0.02, -0.01, 0.03, 0.01])
+    benchmark = np.array([0.01, 0.0, 0.01, 0.02])
+    active = returns - benchmark
+    expected = float(np.std(active, ddof=1))
+    assert tracking_error(returns, benchmark, annualize=False) == pytest.approx(expected)
+    assert tracking_error(returns, benchmark, annualization=2.0) == pytest.approx(
+        expected * math.sqrt(2.0)
+    )
+    assert math.isnan(tracking_error([0.01], [0.0]))
+
+
+def test_active_premium_geometric_and_arithmetic() -> None:
+    """Active premium compares period CAGRs on both bases."""
+    returns = np.array([0.10, -0.05])
+    benchmark = np.array([0.05, 0.0])
+    strategy = 1.10 * 0.95 - 1.0
+    reference = 1.05 - 1.0
+    assert active_premium(returns, benchmark, annualization=2.0) == pytest.approx(
+        (1.0 + strategy) / (1.0 + reference) - 1.0
+    )
+    assert active_premium(
+        returns, benchmark, annualization=2.0, basis="arithmetic"
+    ) == pytest.approx(strategy - reference)
+
+
+def test_m_squared_standard_and_excess() -> None:
+    """M-squared rescales the return to benchmark volatility."""
+    returns = np.array([0.02, -0.01, 0.03, 0.01])
+    benchmark = np.array([0.01, 0.0, 0.01, 0.02])
+    strategy_return = (np.prod(1.0 + returns) ** (252.0 / returns.size)) - 1.0
+    reference_return = (np.prod(1.0 + benchmark) ** (252.0 / benchmark.size)) - 1.0
+    strategy_std = np.std(returns, ddof=0) * math.sqrt(252.0)
+    reference_std = np.std(benchmark, ddof=0) * math.sqrt(252.0)
+    expected = strategy_return * reference_std / strategy_std
+    assert m_squared(returns, benchmark) == pytest.approx(expected)
+    assert m_squared(returns, benchmark, excess=True) == pytest.approx(
+        (1.0 + expected) / (1.0 + reference_return) - 1.0
+    )
+    assert m_squared(returns, benchmark, excess=True, basis="arithmetic") == pytest.approx(
+        expected - reference_return
+    )
+
+
+def test_m_squared_sortino_and_validation() -> None:
+    """Sortino M-squared uses downside deviation and validates options."""
+    returns = np.array([0.02, -0.01, 0.03, -0.02])
+    benchmark = np.array([0.01, -0.02, 0.02, -0.01])
+    value = m_squared(returns, benchmark, sortino=True)
+    assert np.isfinite(value)
+    assert m_squared(returns, benchmark, ddof=1, return_basis="mean") != pytest.approx(
+        m_squared(returns, benchmark)
+    )
+    with pytest.raises(ValueError, match="basis"):
+        m_squared(returns, benchmark, basis="bad")
+    with pytest.raises(ValueError, match="return_basis"):
+        m_squared(returns, benchmark, return_basis="bad")
+    with pytest.raises(ValueError, match="ddof"):
+        m_squared(returns, benchmark, ddof=2)
+    assert math.isnan(m_squared([0.01], [0.01]))
+    assert math.isnan(m_squared([0.01, 0.01], [0.02, 0.01]))
+
+
+def test_active_premium_and_m_squared_edge_branches() -> None:
+    """Undefined returns and zero denominators yield NaN."""
+    assert math.isnan(active_premium([-2.0, 0.5], [0.01, 0.02]))
+    assert math.isnan(active_premium([0.01, 0.02], [-1.0, 0.0]))
+    assert math.isnan(m_squared([-2.0, 0.5], [0.01, 0.02]))
+    assert math.isnan(m_squared([-2.0, 0.5], [0.01, 0.02], sortino=True))
+    assert math.isnan(m_squared([0.01, 0.02, 0.03], [0.01, 0.02, 0.03], sortino=True))
+    assert math.isnan(m_squared([0.01, 0.02], [-1.0, 0.0], excess=True))
+    with pytest.raises(ValueError, match="rf must be finite"):
+        m_squared([0.01, 0.02], [0.01, 0.02], rf=float("inf"))

@@ -74,6 +74,7 @@ Generated from `metriq.api.registry`; do not edit by hand.
 
 Available as top-level functions and through `prepared.compare(benchmark)`.
 
+- `active_premium`
 - `alpha`
 - `alpha_beta`
 - `annualized_information_ratio`
@@ -85,7 +86,9 @@ Available as top-level functions and through `prepared.compare(benchmark)`.
 - `down_alpha_beta`
 - `down_capture`
 - `information_ratio`
+- `m_squared`
 - `r_squared`
+- `tracking_error`
 - `treynor_ratio`
 - `up_alpha_beta`
 - `up_capture`
@@ -116,4 +119,17 @@ Available as top-level functions and through `prepared.compare(benchmark)`.
 - `avg_drawdown`
 - `avg_drawdown_days`
 - `Drawdown`
+- `DrawdownDuration`
 - `DrawdownSummary`
+- `Drawdown.duration`
+- `Drawdown.avg_time_to_trough_days`
+- `Drawdown.avg_recovery_days`
+- `Drawdown.avg_underwater_days`
+- `Drawdown.max_recovery_days`
+- `Drawdown.longest_underwater_days`
+
+## Inference
+
+- `minimum_track_record_length`
+- `min_trl`
+- `MinimumTrackRecordLength`

@@ -96,6 +96,34 @@ class BenchmarkMetrics:
         return self.information_ratio * float(np.sqrt(self.prepared.annualization))
 
     @property
+    def tracking_error(self) -> float:
+        """Return the annualized tracking error."""
+        return core_benchmark.tracking_error(
+            self._values,
+            self._benchmark_values,
+            annualization=self.prepared.annualization,
+        )
+
+    @property
+    def active_premium(self) -> float:
+        """Return the geometric active premium."""
+        return core_benchmark.active_premium(
+            self._values,
+            self._benchmark_values,
+            annualization=self.prepared.annualization,
+        )
+
+    @property
+    def m_squared(self) -> float:
+        """Return the standard CAGR-based M-squared measure."""
+        return core_benchmark.m_squared(
+            self._values,
+            self._benchmark_values,
+            rf=_scalar_rf(self.prepared),
+            annualization=self.prepared.annualization,
+        )
+
+    @property
     def treynor_ratio(self) -> float:
         """Return the Treynor ratio."""
         return core_metrics.treynor_ratio(

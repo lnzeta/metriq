@@ -5,11 +5,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+import numpy as np
+
 from metriq.core import drawdown as core_drawdown
 
 if TYPE_CHECKING:
-    import numpy as np
-
     from metriq.core.drawdown import DrawdownEpisodes, DrawdownSummary
     from metriq.core.types import DateArray, FloatArray
 
@@ -29,6 +29,27 @@ class DrawdownDetail:
     def length(self) -> int:
         """Alias for :attr:`length_days`."""
         return self.length_days
+
+
+@dataclass(frozen=True, slots=True)
+class DrawdownDuration:
+    """The current open drawdown, if any.
+
+    Attributes:
+        peak: Date of the high-water mark.
+        trough: Date of the lowest point in the open episode.
+        depth: Current drawdown as a negative fraction.
+        duration_days: Calendar days from the peak to the last observation.
+        recovery_fraction: Share of the peak-to-trough decline recovered.
+        recovered: Whether the drawdown has recovered.
+    """
+
+    peak: np.datetime64
+    trough: np.datetime64
+    depth: float
+    duration_days: float
+    recovery_fraction: float
+    recovered: bool
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -71,6 +92,108 @@ class Drawdown:
         """Return the longest episode length in calendar days."""
         length = self.episodes.length
         return float(length.max()) if length.size else float("nan")
+
+    @property
+    def duration(self) -> DrawdownDuration | None:
+        """Return the current open drawdown, or None at a high-water mark."""
+        series = self.series
+        observed = np.flatnonzero(~np.isnan(series))
+        if observed.size == 0:
+            return None
+        last = int(observed[-1])
+        if series[last] >= 0.0:
+            return None
+        zero = np.flatnonzero(series[: last + 1] == 0.0)
+        peak_index = int(zero[-1]) if zero.size else 0
+        window = series[peak_index : last + 1]
+        trough_index = peak_index + int(np.nanargmin(window))
+        trough_depth = float(series[trough_index])
+        recovery = 1.0 - series[last] / trough_depth if trough_depth != 0.0 else 1.0
+        return DrawdownDuration(
+            peak=self.dates[peak_index],
+            trough=self.dates[trough_index],
+            depth=float(series[last]),
+            duration_days=float(
+                (
+                    self.dates[last].astype("datetime64[D]")
+                    - self.dates[peak_index].astype("datetime64[D]")
+                ).astype(np.int64)
+            ),
+            recovery_fraction=float(np.clip(recovery, 0.0, 1.0)),
+            recovered=False,
+        )
+
+    def _recovered_mask(self) -> np.ndarray:
+        """Return a mask of episodes that recovered before the last observation."""
+        return self.series[self.episodes.end_indices] == 0.0
+
+    def _peak_dates(self) -> np.ndarray:
+        """Return the last high-water date before each episode."""
+        starts = self.episodes.start_indices
+        peaks = np.maximum(starts - 1, 0)
+        return self.dates[peaks]
+
+    @property
+    def avg_time_to_trough_days(self) -> float:
+        """Return the mean peak-to-trough duration in calendar days."""
+        episodes = self.episodes
+        if not len(episodes):
+            return float("nan")
+        days = (
+            episodes.valley_dates.astype("datetime64[D]")
+            - self._peak_dates().astype("datetime64[D]")
+        ).astype(np.int64)
+        return float(days.mean())
+
+    @property
+    def avg_recovery_days(self) -> float:
+        """Return the mean trough-to-recovery duration in calendar days."""
+        episodes = self.episodes
+        recovered = self._recovered_mask()
+        if not bool(recovered.any()):
+            return float("nan")
+        days = (
+            episodes.end_dates[recovered].astype("datetime64[D]")
+            - episodes.valley_dates[recovered].astype("datetime64[D]")
+        ).astype(np.int64)
+        return float(days.mean())
+
+    @property
+    def avg_underwater_days(self) -> float:
+        """Return the mean peak-to-recovery duration in calendar days."""
+        episodes = self.episodes
+        recovered = self._recovered_mask()
+        if not bool(recovered.any()):
+            return float("nan")
+        days = (
+            episodes.end_dates[recovered].astype("datetime64[D]")
+            - self._peak_dates()[recovered].astype("datetime64[D]")
+        ).astype(np.int64)
+        return float(days.mean())
+
+    @property
+    def max_recovery_days(self) -> float:
+        """Return the longest trough-to-recovery duration in calendar days."""
+        episodes = self.episodes
+        recovered = self._recovered_mask()
+        if not bool(recovered.any()):
+            return float("nan")
+        days = (
+            episodes.end_dates[recovered].astype("datetime64[D]")
+            - episodes.valley_dates[recovered].astype("datetime64[D]")
+        ).astype(np.int64)
+        return float(days.max())
+
+    @property
+    def longest_underwater_days(self) -> float:
+        """Return the longest peak-to-end duration in calendar days."""
+        episodes = self.episodes
+        if not len(episodes):
+            return float("nan")
+        days = (
+            episodes.end_dates.astype("datetime64[D]") - self._peak_dates().astype("datetime64[D]")
+        ).astype(np.int64)
+        return float(days.max())
 
     @property
     def details(self) -> tuple[DrawdownDetail, ...]:

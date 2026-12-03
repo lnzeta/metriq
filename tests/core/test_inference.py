@@ -10,11 +10,14 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
+import metriq.core.inference as inference_module
 from metriq.core.inference import (
+    MinimumTrackRecordLength,
     SharpeConfidenceInterval,
     SharpeDifferenceTest,
     deflated_sharpe_ratio,
     expected_max_sharpe_ratio,
+    minimum_track_record_length,
     probabilistic_sharpe_ratio,
     sharpe_confidence_interval,
     sharpe_difference_test,
@@ -312,3 +315,51 @@ def test_result_bundles_are_frozen() -> None:
     result = sharpe_confidence_interval(RETURNS)
     with pytest.raises(FrozenInstanceError):
         cast("Any", result).sr_an = 0.0
+
+
+def test_minimum_track_record_length_hand_computed() -> None:
+    """Minimum track record length follows the Bailey-Lopez de Prado formula."""
+    ratio = _metric_sharpe(RETURNS, annualization=ANNUALIZATION, annualize=False, zero_risk="inf")
+    skewness = _metric_skew(RETURNS)
+    raw_kurtosis = _metric_kurtosis(RETURNS) + 3.0
+    z_value = NormalDist().inv_cdf(0.95)
+    factor = 1.0 - skewness * ratio + ((raw_kurtosis - 1.0) / 4.0) * ratio**2
+    expected = 1.0 + factor * (z_value / ratio) ** 2
+    result = minimum_track_record_length(RETURNS, annualization=ANNUALIZATION)
+    assert isinstance(result, MinimumTrackRecordLength)
+    assert result.observations == pytest.approx(expected)
+    assert result.years == pytest.approx(expected / ANNUALIZATION)
+    assert result.observed_sharpe == pytest.approx(ratio)
+    ignored = minimum_track_record_length(
+        RETURNS,
+        annualization=ANNUALIZATION,
+        include_skewness=False,
+        include_kurtosis=False,
+    )
+    expected_ignored = 1.0 + (1.0 + 0.5 * ratio**2) * (z_value / ratio) ** 2
+    assert ignored.observations == pytest.approx(expected_ignored)
+
+
+def test_minimum_track_record_length_undefined_cases() -> None:
+    """A short sample or a non-exceeded benchmark yields NaN."""
+    short = minimum_track_record_length([0.01])
+    assert math.isnan(short.observations)
+    assert math.isnan(short.years)
+    below = minimum_track_record_length(RETURNS, benchmark_sharpe=10.0)
+    assert math.isnan(below.observations)
+    with pytest.raises(ValueError, match="confidence"):
+        minimum_track_record_length(RETURNS, confidence=1.0)
+    with pytest.raises(ValueError, match="annualization"):
+        minimum_track_record_length(RETURNS, annualization=0.0)
+
+
+def test_minimum_track_record_length_moment_branches(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Non-finite Sharpe, non-finite moments, and negative length yield NaN."""
+    constant = minimum_track_record_length([0.01, 0.01, 0.01])
+    assert math.isnan(constant.observations)
+    two = minimum_track_record_length([0.01, 0.02])
+    assert math.isnan(two.observations)
+    monkeypatch.setattr(inference_module._metrics, "skew", lambda _values: 100.0)
+    monkeypatch.setattr(inference_module._metrics, "kurtosis", lambda _values: -3.0)
+    negative = minimum_track_record_length(RETURNS)
+    assert math.isnan(negative.observations)

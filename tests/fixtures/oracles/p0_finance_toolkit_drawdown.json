@@ -1,0 +1,93 @@
+{
+  "metadata": {
+    "generated_by": "tests/oracles/generate_p0_finance_toolkit.py",
+    "drawdown_statistics": true
+  },
+  "cases": {
+    "mixed": {
+      "Drawdowns": 20.0,
+      "Average Drawdown": -0.027817206540563317,
+      "Drawdown Deviation": 0.010876246526117643,
+      "Average To Trough": 5.65,
+      "Average To Recovery": 8.736842105263158,
+      "Average Length": 14.210526315789474,
+      "Average Length (Days)": 14.210526315789474,
+      "Average Recovery Ratio": 1.2801683262209578,
+      "Average Recovery Return": 0.03589308977656378,
+      "Coverage": 0.8733333333333333,
+      "Active Drawdown": -0.04953146981770329,
+      "Active Duration": 11.0,
+      "Active Recovery Duration": 2.0,
+      "Active Recovery Return": 0.0012601906466953583,
+      "Active Recovery": 0.02358205147779413
+    },
+    "up": {
+      "Drawdowns": 8.0,
+      "Average Drawdown": -0.02119385777740153,
+      "Drawdown Deviation": 0.007442611065415439,
+      "Average To Trough": 10.0,
+      "Average To Recovery": 4.0,
+      "Average Length": 8.0,
+      "Average Length (Days)": 8.0,
+      "Average Recovery Ratio": 1.4393939393939392,
+      "Average Recovery Return": 0.02333842102922658,
+      "Coverage": 0.9166666666666666,
+      "Active Drawdown": -0.039776388530166296,
+      "Active Duration": 61.0,
+      "Active Recovery Duration": 9.0,
+      "Active Recovery Return": 0.02243375831277361,
+      "Active Recovery": 0.3462686638615057
+    },
+    "down": {
+      "Drawdowns": 1.0,
+      "Average Drawdown": -0.11453412843174782,
+      "Drawdown Deviation": 0.010455487624377011,
+      "Average To Trough": 52.0,
+      "Average To Recovery": null,
+      "Average Length": null,
+      "Average Length (Days)": null,
+      "Average Recovery Ratio": null,
+      "Average Recovery Return": null,
+      "Coverage": 1.0,
+      "Active Drawdown": -0.1132058967969517,
+      "Active Duration": 120.0,
+      "Active Recovery Duration": 68.0,
+      "Active Recovery Return": 0.0015000370736408808,
+      "Active Recovery": 0.011596819681459647
+    },
+    "drawdown": {
+      "Drawdowns": 1.0,
+      "Average Drawdown": -0.3310282414303197,
+      "Drawdown Deviation": 0.02617008031899812,
+      "Average To Trough": 40.0,
+      "Average To Recovery": null,
+      "Average Length": null,
+      "Average Length (Days)": null,
+      "Average Recovery Ratio": null,
+      "Average Recovery Return": null,
+      "Coverage": 0.6875,
+      "Active Drawdown": -0.2758468788266769,
+      "Active Duration": 110.0,
+      "Active Recovery Duration": 70.0,
+      "Active Recovery Return": 0.08248683430467274,
+      "Active Recovery": 0.1666968424362013
+    },
+    "short": {
+      "Drawdowns": 1.0,
+      "Average Drawdown": -0.034519089804797454,
+      "Drawdown Deviation": 0.009964802895490338,
+      "Average To Trough": 8.0,
+      "Average To Recovery": null,
+      "Average Length": null,
+      "Average Length (Days)": null,
+      "Average Recovery Ratio": null,
+      "Average Recovery Return": null,
+      "Coverage": 0.8333333333333334,
+      "Active Drawdown": -0.01006042459947587,
+      "Active Duration": 10.0,
+      "Active Recovery Duration": 2.0,
+      "Active Recovery Return": 0.025333142216531712,
+      "Active Recovery": 0.708554754590381
+    }
+  }
+}

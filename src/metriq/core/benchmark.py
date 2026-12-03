@@ -13,10 +13,12 @@ from typing import Literal
 
 import numpy as np
 
-from metriq.core.metrics import cagr
+from metriq.core.metrics import cagr, mean_return
 from metriq.core.types import BoolArray, FloatArray, as_float64_1d
 
 type AlphaBasis = Literal["geometric", "arithmetic"]
+type ExcessBasis = Literal["geometric", "arithmetic"]
+type MsquaredReturnBasis = Literal["cagr", "mean"]
 
 _DEFAULT_ANNUALIZATION = 252.0
 _MIN_OBSERVATIONS = 2
@@ -305,6 +307,275 @@ def excess_sharpe(returns: object, benchmark: object) -> float:
     if np.all(active == active[0]) or dispersion == 0.0 or not np.isfinite(dispersion):
         return float("nan")
     return float(active.mean()) / dispersion
+
+
+def _as_excess_basis(basis: str) -> ExcessBasis:
+    """Validate an excess-return basis."""
+    if basis not in _ALPHA_BASES:
+        msg = f"basis must be 'geometric' or 'arithmetic', got {basis!r}"
+        raise ValueError(msg)
+    return "geometric" if basis == "geometric" else "arithmetic"
+
+
+def _as_msquared_return_basis(basis: str) -> MsquaredReturnBasis:
+    """Validate an M-squared return basis."""
+    if basis not in {"cagr", "mean"}:
+        msg = f"return_basis must be 'cagr' or 'mean', got {basis!r}"
+        raise ValueError(msg)
+    return "cagr" if basis == "cagr" else "mean"
+
+
+def tracking_error(
+    returns: object,
+    benchmark: object,
+    *,
+    annualization: float = _DEFAULT_ANNUALIZATION,
+    annualize: bool = True,
+) -> float:
+    """Calculate the tracking error of active returns.
+
+    Args:
+        returns: Per-period simple returns.
+        benchmark: Aligned benchmark returns.
+        annualization: Periods per year used to annualize the deviation.
+        annualize: Multiply by ``sqrt(annualization)`` when true.
+
+    Returns:
+        The sample deviation of active returns, annualized by default, or NaN
+        with fewer than two paired observations.
+
+    Raises:
+        ValueError: If the inputs have different lengths.
+    """
+    left, right = _paired_samples(returns, benchmark)
+    if left.size < _MIN_OBSERVATIONS:
+        return float("nan")
+    deviation = float(np.std(left - right, ddof=1))
+    if not annualize:
+        return deviation
+    _check_annualization(annualization)
+    return deviation * float(np.sqrt(annualization))
+
+
+def _annualized_return(
+    values: FloatArray,
+    *,
+    return_basis: MsquaredReturnBasis,
+    annualization: float,
+) -> float:
+    """Return a CAGR or annualized arithmetic mean."""
+    if return_basis == "cagr":
+        return cagr(
+            values,
+            kind="returns",
+            basis="periods",
+            annualization=annualization,
+        )
+    return mean_return(values, annualization=annualization)
+
+
+def active_premium(
+    returns: object,
+    benchmark: object,
+    *,
+    annualization: float = _DEFAULT_ANNUALIZATION,
+    basis: str = "geometric",
+) -> float:
+    """Calculate the annualized active premium.
+
+    The geometric basis is ``(1 + CAGR_strategy) / (1 + CAGR_benchmark) - 1``;
+    the arithmetic basis is ``CAGR_strategy - CAGR_benchmark``.
+
+    Args:
+        returns: Per-period simple returns.
+        benchmark: Aligned benchmark returns.
+        annualization: Periods per year used for both CAGRs.
+        basis: ``"geometric"`` or ``"arithmetic"``.
+
+    Returns:
+        The active premium, or NaN when either CAGR is undefined.
+
+    Raises:
+        ValueError: If the inputs have different lengths or the basis is
+            unsupported.
+    """
+    _check_annualization(annualization)
+    excess_basis = _as_excess_basis(basis)
+    left, right = _paired_samples(returns, benchmark)
+    strategy = cagr(left, kind="returns", basis="periods", annualization=annualization)
+    reference = cagr(right, kind="returns", basis="periods", annualization=annualization)
+    if np.isnan(strategy) or np.isnan(reference):
+        return float("nan")
+    if excess_basis == "arithmetic":
+        return strategy - reference
+    denominator = 1.0 + reference
+    if denominator == 0.0:
+        return float("nan")
+    return (1.0 + strategy) / denominator - 1.0
+
+
+def _downside_deviation(
+    values: FloatArray,
+    *,
+    annualization: float,
+    annualize: bool,
+) -> float:
+    """Return the population downside deviation of a return sample."""
+    shortfall = np.minimum(values, 0.0)
+    deviation = float(np.sqrt(np.mean(np.square(shortfall))))
+    return deviation * float(np.sqrt(annualization)) if annualize else deviation
+
+
+def _msquared_standard(
+    left: FloatArray,
+    right: FloatArray,
+    *,
+    rf: float,
+    annualization: float,
+    return_basis: MsquaredReturnBasis,
+    ddof: int,
+) -> tuple[float, float]:
+    """Return standard M-squared and the benchmark return."""
+    strategy_return = _annualized_return(
+        left,
+        return_basis=return_basis,
+        annualization=annualization,
+    )
+    reference_return = _annualized_return(
+        right,
+        return_basis=return_basis,
+        annualization=annualization,
+    )
+    if np.isnan(strategy_return) or np.isnan(reference_return):
+        return float("nan"), reference_return
+    strategy_risk = float(np.std(left, ddof=ddof)) * float(np.sqrt(annualization))
+    reference_risk = float(np.std(right, ddof=ddof)) * float(np.sqrt(annualization))
+    if strategy_risk == 0.0 or np.isnan(strategy_risk) or np.isnan(reference_risk):
+        return float("nan"), reference_return
+    measure = rf + (strategy_return - rf) * reference_risk / strategy_risk
+    return measure, reference_return
+
+
+def _msquared_sortino(
+    left: FloatArray,
+    right: FloatArray,
+    *,
+    rf: float,
+    annualization: float,
+    return_basis: MsquaredReturnBasis,
+) -> tuple[float, float]:
+    """Return Sortino M-squared and the benchmark return."""
+    strategy_return = _annualized_return(
+        left,
+        return_basis=return_basis,
+        annualization=annualization,
+    )
+    reference_return = _annualized_return(
+        right,
+        return_basis=return_basis,
+        annualization=annualization,
+    )
+    if np.isnan(strategy_return) or np.isnan(reference_return):
+        return float("nan"), reference_return
+    strategy_risk = _downside_deviation(left, annualization=annualization, annualize=True)
+    reference_risk = _downside_deviation(right, annualization=annualization, annualize=True)
+    per_period_risk = _downside_deviation(left, annualization=annualization, annualize=False)
+    if (
+        strategy_risk == 0.0
+        or per_period_risk == 0.0
+        or np.isnan(strategy_risk)
+        or np.isnan(reference_risk)
+    ):
+        return float("nan"), reference_return
+    ratio = float(np.mean(left - rf)) / per_period_risk
+    return strategy_return + ratio * (reference_risk - strategy_risk), reference_return
+
+
+def _msquared_excess(
+    measure: float,
+    reference_return: float,
+    *,
+    basis: ExcessBasis,
+) -> float:
+    """Apply the arithmetic or geometric excess transformation."""
+    if basis == "arithmetic":
+        return measure - reference_return
+    denominator = 1.0 + reference_return
+    if denominator == 0.0:
+        return float("nan")
+    return (1.0 + measure) / denominator - 1.0
+
+
+def m_squared(
+    returns: object,
+    benchmark: object,
+    *,
+    rf: float = 0.0,
+    annualization: float = _DEFAULT_ANNUALIZATION,
+    excess: bool = False,
+    basis: str = "geometric",
+    sortino: bool = False,
+    return_basis: str = "cagr",
+    ddof: int = 0,
+) -> float:
+    """Calculate the Modigliani-Modigliani M-squared measure.
+
+    Standard M-squared rescales the strategy return to the benchmark's total
+    volatility.  The Sortino variant uses downside deviation for both series.
+    The return basis is either the CAGR or the annualized arithmetic mean.  An
+    excess result subtracts the benchmark's matched annualized return.
+
+    Args:
+        returns: Per-period simple returns.
+        benchmark: Aligned benchmark returns.
+        rf: Annualized scalar risk-free rate.
+        annualization: Periods per year.
+        excess: Return the M-squared excess instead of M-squared.
+        basis: ``"geometric"`` or ``"arithmetic"`` excess basis.
+        sortino: Use downside deviation instead of total volatility.
+        return_basis: ``"cagr"`` or ``"mean"``.
+        ddof: Delta degrees of freedom for total volatility.
+
+    Returns:
+        The M-squared measure, or NaN when it is undefined.
+
+    Raises:
+        ValueError: If an option is invalid.
+    """
+    _check_annualization(annualization)
+    if not np.isfinite(rf):
+        msg = f"rf must be finite, got {rf}"
+        raise ValueError(msg)
+    if ddof not in {0, 1}:
+        msg = f"ddof must be 0 or 1, got {ddof}"
+        raise ValueError(msg)
+    excess_basis = _as_excess_basis(basis)
+    selected_basis = _as_msquared_return_basis(return_basis)
+    left, right = _paired_samples(returns, benchmark)
+    if left.size <= ddof or left.size < _MIN_OBSERVATIONS:
+        return float("nan")
+    if sortino:
+        measure, reference_return = _msquared_sortino(
+            left,
+            right,
+            rf=rf,
+            annualization=annualization,
+            return_basis=selected_basis,
+        )
+    else:
+        measure, reference_return = _msquared_standard(
+            left,
+            right,
+            rf=rf,
+            annualization=annualization,
+            return_basis=selected_basis,
+            ddof=ddof,
+        )
+    if np.isnan(measure):
+        return float("nan")
+    if not excess:
+        return measure
+    return _msquared_excess(measure, reference_return, basis=excess_basis)
 
 
 def _alpha_beta_pair(

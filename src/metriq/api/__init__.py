@@ -8,8 +8,9 @@ from __future__ import annotations
 
 from metriq.api.batch import batch
 from metriq.api.benchmark import BenchmarkMetrics
-from metriq.api.drawdown import Drawdown, DrawdownDetail
+from metriq.api.drawdown import Drawdown, DrawdownDetail, DrawdownDuration
 from metriq.api.functions import (
+    active_premium,
     adjusted_sortino,
     alpha,
     alpha_beta,
@@ -56,10 +57,13 @@ from metriq.api.functions import (
     information_ratio,
     kelly_criterion,
     kurtosis,
+    m_squared,
     mad,
     max_drawdown,
     mean,
     metrics,
+    min_trl,
+    minimum_track_record_length,
     omega,
     outlier_loss_ratio,
     outlier_win_ratio,
@@ -100,6 +104,7 @@ from metriq.api.functions import (
     to_prices,
     to_returns,
     total_return,
+    tracking_error,
     treynor_ratio,
     twelve_month_win_rate,
     ulcer_index,
@@ -122,7 +127,11 @@ from metriq.api.prepared import Prepared
 from metriq.core.batch import BatchMetrics
 from metriq.core.benchmark import BattingAverage
 from metriq.core.drawdown import DrawdownEpisodes, DrawdownSummary
-from metriq.core.inference import SharpeConfidenceInterval, SharpeDifferenceTest
+from metriq.core.inference import (
+    MinimumTrackRecordLength,
+    SharpeConfidenceInterval,
+    SharpeDifferenceTest,
+)
 
 __all__ = [
     "METRIC_NAMES",
@@ -131,12 +140,15 @@ __all__ = [
     "BenchmarkMetrics",
     "Drawdown",
     "DrawdownDetail",
+    "DrawdownDuration",
     "DrawdownEpisodes",
     "DrawdownSummary",
     "Metrics",
+    "MinimumTrackRecordLength",
     "Prepared",
     "SharpeConfidenceInterval",
     "SharpeDifferenceTest",
+    "active_premium",
     "adjusted_sortino",
     "alpha",
     "alpha_beta",
@@ -184,10 +196,13 @@ __all__ = [
     "information_ratio",
     "kelly_criterion",
     "kurtosis",
+    "m_squared",
     "mad",
     "max_drawdown",
     "mean",
     "metrics",
+    "min_trl",
+    "minimum_track_record_length",
     "omega",
     "outlier_loss_ratio",
     "outlier_win_ratio",
@@ -229,6 +244,7 @@ __all__ = [
     "to_prices",
     "to_returns",
     "total_return",
+    "tracking_error",
     "treynor_ratio",
     "twelve_month_win_rate",
     "ulcer_index",

@@ -358,6 +358,109 @@ def information_ratio(
     return core_metrics.information_ratio(values, bench)
 
 
+def tracking_error(
+    data: object,
+    benchmark: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    benchmark_dates: object | None = None,
+    benchmark_kind: str = "returns",
+    annualize: bool = True,
+) -> float:
+    """Return the tracking error of active returns."""
+    values, bench, prepared = _aligned_benchmark(
+        data,
+        dates,
+        benchmark,
+        benchmark_dates,
+        kind=kind,
+        annualization=annualization,
+        name=name,
+        benchmark_kind=benchmark_kind,
+    )
+    return core_benchmark.tracking_error(
+        values,
+        bench,
+        annualization=prepared.annualization,
+        annualize=annualize,
+    )
+
+
+def active_premium(
+    data: object,
+    benchmark: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    benchmark_dates: object | None = None,
+    benchmark_kind: str = "returns",
+    basis: core_benchmark.ExcessBasis = "geometric",
+) -> float:
+    """Return the annualized active premium."""
+    values, bench, prepared = _aligned_benchmark(
+        data,
+        dates,
+        benchmark,
+        benchmark_dates,
+        kind=kind,
+        annualization=annualization,
+        name=name,
+        benchmark_kind=benchmark_kind,
+    )
+    return core_benchmark.active_premium(
+        values,
+        bench,
+        annualization=prepared.annualization,
+        basis=basis,
+    )
+
+
+def m_squared(
+    data: object,
+    benchmark: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    rf: float | object | None = None,
+    name: str | None = None,
+    benchmark_dates: object | None = None,
+    benchmark_kind: str = "returns",
+    excess: bool = False,
+    basis: core_benchmark.ExcessBasis = "geometric",
+    sortino: bool = False,
+    return_basis: core_benchmark.MsquaredReturnBasis = "cagr",
+    ddof: int = 0,
+) -> float:
+    """Return the Modigliani-Modigliani M-squared measure."""
+    values, bench, prepared = _aligned_benchmark(
+        data,
+        dates,
+        benchmark,
+        benchmark_dates,
+        kind=kind,
+        annualization=annualization,
+        name=name,
+        benchmark_kind=benchmark_kind,
+    )
+    return core_benchmark.m_squared(
+        values,
+        bench,
+        rf=_scalar_rf(prepared, rf),
+        annualization=prepared.annualization,
+        excess=excess,
+        basis=basis,
+        sortino=sortino,
+        return_basis=return_basis,
+        ddof=ddof,
+    )
+
+
 def annualized_information_ratio(
     data: object,
     benchmark: object,
@@ -848,6 +951,35 @@ def probabilistic_sharpe_ratio(
         risk_free_rate=risk_free_rate,
         annualization=prepared.annualization,
     )
+
+
+def minimum_track_record_length(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    benchmark_sharpe: float = 0.0,
+    confidence: float = 0.95,
+    risk_free_rate: float = 0.0,
+    include_skewness: bool = True,
+    include_kurtosis: bool = True,
+) -> core_inference.MinimumTrackRecordLength:
+    """Return the minimum track record length for a Sharpe ratio."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    return core_inference.minimum_track_record_length(
+        prepared.returns,
+        benchmark_sharpe=benchmark_sharpe,
+        confidence=confidence,
+        annualization=prepared.annualization,
+        risk_free_rate=risk_free_rate,
+        include_skewness=include_skewness,
+        include_kurtosis=include_kurtosis,
+    )
+
+
+min_trl = minimum_track_record_length
 
 
 def deflated_sharpe_ratio(

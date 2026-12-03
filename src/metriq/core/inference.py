@@ -76,6 +76,25 @@ class SharpeDifferenceTest:
     n_lags: int
 
 
+@dataclass(frozen=True, slots=True)
+class MinimumTrackRecordLength:
+    """Minimum observations needed for a Sharpe ratio to exceed a benchmark.
+
+    Attributes:
+        observations: Required number of per-period observations.
+        years: ``observations`` divided by the annualization factor.
+        confidence: Confidence level used for the normal quantile.
+        benchmark_sharpe: Per-period benchmark Sharpe ratio.
+        observed_sharpe: Per-period observed Sharpe ratio.
+    """
+
+    observations: float
+    years: float
+    confidence: float
+    benchmark_sharpe: float
+    observed_sharpe: float
+
+
 def _validate_annualization(annualization: float) -> float:
     """Return a positive finite annualization factor."""
     value = float(annualization)
@@ -496,4 +515,72 @@ def probabilistic_sharpe_ratio(
         returns,
         risk_free_rate,
         annualization=annualization,
+    )
+
+
+def minimum_track_record_length(
+    returns: object,
+    *,
+    benchmark_sharpe: float = 0.0,
+    confidence: float = 0.95,
+    annualization: float = _DEFAULT_ANNUALIZATION,
+    risk_free_rate: float = 0.0,
+    include_skewness: bool = True,
+    include_kurtosis: bool = True,
+) -> MinimumTrackRecordLength:
+    """Calculate the minimum track record length for a Sharpe ratio.
+
+    The formula follows Bailey and Lopez de Prado: the observed per-period
+    Sharpe ratio must exceed ``benchmark_sharpe``; skewness and raw kurtosis
+    lengthen the required record.  Disabling either moment uses its normal
+    value.
+
+    Args:
+        returns: Per-period simple returns.
+        benchmark_sharpe: Per-period benchmark Sharpe ratio.
+        confidence: Confidence level in ``(0, 1)``.
+        annualization: Periods per year used to convert observations to years.
+        risk_free_rate: Annualized scalar risk-free rate.
+        include_skewness: Use the sample skewness instead of zero.
+        include_kurtosis: Use the raw sample kurtosis instead of three.
+
+    Returns:
+        A :class:`MinimumTrackRecordLength` bundle; observations and years are
+        NaN when the observed Sharpe does not exceed the benchmark.
+
+    Raises:
+        ValueError: If ``confidence`` or ``annualization`` is invalid.
+    """
+    annual = _validate_annualization(annualization)
+    level = _validate_confidence(confidence)
+    values = as_float64_1d(returns, allow_empty=True, allow_all_nan=True)
+    observed = values[~np.isnan(values)]
+    if observed.size < _MIN_SHARPE_OBSERVATIONS:
+        return MinimumTrackRecordLength(_NAN, _NAN, level, benchmark_sharpe, _NAN)
+    ratio = _metrics.sharpe(
+        observed,
+        risk_free_rate,
+        annualization=annual,
+        annualize=False,
+        zero_risk="inf",
+    )
+    if not np.isfinite(ratio):
+        return MinimumTrackRecordLength(_NAN, _NAN, level, benchmark_sharpe, ratio)
+    if ratio <= benchmark_sharpe:
+        return MinimumTrackRecordLength(_NAN, _NAN, level, benchmark_sharpe, ratio)
+    skewness = _metrics.skew(observed) if include_skewness else 0.0
+    raw_kurtosis = (_metrics.kurtosis(observed) + 3.0) if include_kurtosis else 3.0
+    if not np.isfinite(skewness) or not np.isfinite(raw_kurtosis):
+        return MinimumTrackRecordLength(_NAN, _NAN, level, benchmark_sharpe, ratio)
+    z_value = NormalDist().inv_cdf(level)
+    factor = 1.0 - skewness * ratio + ((raw_kurtosis - 1.0) / 4.0) * ratio**2
+    observations = 1.0 + factor * (z_value / (ratio - benchmark_sharpe)) ** 2
+    if not np.isfinite(observations) or observations < 0.0:
+        return MinimumTrackRecordLength(_NAN, _NAN, level, benchmark_sharpe, ratio)
+    return MinimumTrackRecordLength(
+        observations,
+        observations / annual,
+        level,
+        benchmark_sharpe,
+        ratio,
     )

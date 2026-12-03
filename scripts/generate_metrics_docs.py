@@ -58,9 +58,22 @@ def main() -> None:
                 "avg_drawdown",
                 "avg_drawdown_days",
                 "Drawdown",
+                "DrawdownDuration",
                 "DrawdownSummary",
+                "Drawdown.duration",
+                "Drawdown.avg_time_to_trough_days",
+                "Drawdown.avg_recovery_days",
+                "Drawdown.avg_underwater_days",
+                "Drawdown.max_recovery_days",
+                "Drawdown.longest_underwater_days",
             )
         ],
+        "",
+        "## Inference",
+        "",
+        "- `minimum_track_record_length`",
+        "- `min_trl`",
+        "- `MinimumTrackRecordLength`",
         "",
     ]
     _OUTPUT.parent.mkdir(parents=True, exist_ok=True)

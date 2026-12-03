@@ -29,7 +29,7 @@ if TYPE_CHECKING:
     from metriq.api.drawdown import Drawdown
     from metriq.core.dates import Frequency
     from metriq.core.drawdown import BaselinePolicy, EpisodePolicy
-    from metriq.core.inference import SharpeConfidenceInterval
+    from metriq.core.inference import MinimumTrackRecordLength, SharpeConfidenceInterval
     from metriq.core.metrics import (
         CagrBasis,
         CvarMethod,
@@ -706,6 +706,45 @@ class Prepared:
         from metriq.api.functions import probabilistic_sharpe_ratio  # noqa: PLC0415
 
         return probabilistic_sharpe_ratio(self, risk_free_rate=risk_free_rate)
+
+    def minimum_track_record_length(
+        self,
+        *,
+        benchmark_sharpe: float = 0.0,
+        confidence: float = 0.95,
+        risk_free_rate: float = 0.0,
+        include_skewness: bool = True,
+        include_kurtosis: bool = True,
+    ) -> MinimumTrackRecordLength:
+        """Return the minimum track record length for a Sharpe ratio."""
+        from metriq.api.functions import minimum_track_record_length  # noqa: PLC0415
+
+        return minimum_track_record_length(
+            self,
+            benchmark_sharpe=benchmark_sharpe,
+            confidence=confidence,
+            risk_free_rate=risk_free_rate,
+            include_skewness=include_skewness,
+            include_kurtosis=include_kurtosis,
+        )
+
+    def min_trl(
+        self,
+        *,
+        benchmark_sharpe: float = 0.0,
+        confidence: float = 0.95,
+        risk_free_rate: float = 0.0,
+        include_skewness: bool = True,
+        include_kurtosis: bool = True,
+    ) -> MinimumTrackRecordLength:
+        """Alias for :meth:`minimum_track_record_length`."""
+        return self.minimum_track_record_length(
+            benchmark_sharpe=benchmark_sharpe,
+            confidence=confidence,
+            risk_free_rate=risk_free_rate,
+            include_skewness=include_skewness,
+            include_kurtosis=include_kurtosis,
+        )
 
     def sharpe_confidence_interval(
         self,

@@ -89,6 +89,9 @@ def test_benchmark_metrics_namespace_matches_functions() -> None:
         fs.up_down_capture(prepared, benchmark_prepared)
     )
     assert metrics.batting_average == fs.batting_average(prepared, benchmark_prepared)
+    assert metrics.tracking_error == pytest.approx(fs.tracking_error(prepared, benchmark_prepared))
+    assert metrics.active_premium == pytest.approx(fs.active_premium(prepared, benchmark_prepared))
+    assert metrics.m_squared == pytest.approx(fs.m_squared(prepared, benchmark_prepared))
 
 
 def test_benchmark_metrics_accepts_raw_benchmark() -> None:
@@ -267,3 +270,67 @@ def test_benchmark_preparation_reraises_unrelated_errors() -> None:
     prepared = fs.prepare(_returns(), dates=_dates(300), kind="returns")
     with pytest.raises(ValueError, match="empty"):
         fs.capture(prepared, np.array([]))
+
+
+def test_p0_benchmark_api_variants() -> None:
+    """Tracking error, active premium, and M-squared variants reach the core."""
+    returns = _returns()
+    benchmark = _benchmark()
+    dates = _dates(returns.size)
+    prepared = fs.prepare(returns, dates=dates, kind="returns")
+    benchmark_prepared = fs.prepare(benchmark, dates=dates, kind="returns")
+
+    assert fs.tracking_error(prepared, benchmark_prepared, annualize=False) == pytest.approx(
+        fs.tracking_error(prepared, benchmark_prepared) / np.sqrt(prepared.annualization)
+    )
+    assert fs.active_premium(prepared, benchmark_prepared, basis="arithmetic") != pytest.approx(
+        fs.active_premium(prepared, benchmark_prepared)
+    )
+
+    standard = fs.m_squared(prepared, benchmark_prepared)
+    assert fs.m_squared(prepared, benchmark_prepared, return_basis="mean", ddof=1) != pytest.approx(
+        standard
+    )
+    assert fs.m_squared(prepared, benchmark_prepared, sortino=True) != pytest.approx(standard)
+    assert fs.m_squared(prepared, benchmark_prepared, excess=True) != pytest.approx(standard)
+    assert fs.m_squared(
+        prepared, benchmark_prepared, excess=True, basis="arithmetic"
+    ) != pytest.approx(fs.m_squared(prepared, benchmark_prepared, excess=True))
+
+
+def test_minimum_track_record_length_api() -> None:
+    """MinTRL returns a dataclass through both public names."""
+    returns = _returns()
+    prepared = fs.prepare(returns, dates=_dates(returns.size), kind="returns")
+    result = fs.minimum_track_record_length(prepared, benchmark_sharpe=-0.1)
+    assert result == prepared.minimum_track_record_length(benchmark_sharpe=-0.1)
+    assert result == prepared.min_trl(benchmark_sharpe=-0.1)
+    assert fs.min_trl(prepared, benchmark_sharpe=-0.1) == result
+    assert "minimum_track_record_length" not in fs.METRIC_NAMES
+    assert "min_trl" not in fs.METRIC_NAMES
+    assert np.isfinite(result.observations)
+    assert result.years == pytest.approx(result.observations / prepared.annualization)
+    ignored = prepared.minimum_track_record_length(
+        benchmark_sharpe=-0.1,
+        include_skewness=False,
+        include_kurtosis=False,
+    )
+    assert ignored != result
+
+
+def test_drawdown_duration_api() -> None:
+    """The current drawdown dataclass exposes peak, trough, depth, and recovery."""
+    returns = np.array([0.01, 0.02, -0.05, -0.02, 0.01])
+    dates = _dates(returns.size)
+    prepared = fs.prepare(returns, dates=dates, kind="returns")
+    duration = prepared.drawdown().duration
+    assert isinstance(duration, fs.DrawdownDuration)
+    assert duration.recovered is False
+    assert duration.depth < 0.0
+    assert duration.duration_days == 3.0
+    assert 0.0 <= duration.recovery_fraction <= 1.0
+    assert duration.peak < duration.trough <= dates[-1]
+
+    rising = np.array([0.01, 0.01, 0.01])
+    rising_prepared = fs.prepare(rising, dates=_dates(rising.size), kind="returns")
+    assert rising_prepared.drawdown().duration is None

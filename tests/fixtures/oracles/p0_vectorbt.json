@@ -1,0 +1,38 @@
+{
+  "metadata": {
+    "generated_by": "tests/oracles/generate_p0_vectorbt.py",
+    "vectorbt_version": "1.2.2"
+  },
+  "cases": {
+    "drawdown": {
+      "active_drawdown": 0.27584687882667697,
+      "active_duration_days": 110.0,
+      "active_recovery": 0.16669684243620114,
+      "active_recovery_duration_days": 70.0
+    },
+    "mixed": {
+      "active_drawdown": 0.04953146981770326,
+      "active_duration_days": 11.0,
+      "active_recovery": 0.02358205147779512,
+      "active_recovery_duration_days": 2.0
+    },
+    "up": {
+      "active_drawdown": 0.039776388530166254,
+      "active_duration_days": 61.0,
+      "active_recovery": 0.3462686638615066,
+      "active_recovery_duration_days": 9.0
+    },
+    "down": {
+      "active_drawdown": 0.11220405397365753,
+      "active_duration_days": 119.0,
+      "active_recovery": 0.011712215634472006,
+      "active_recovery_duration_days": 68.0
+    },
+    "short": {
+      "active_drawdown": 0.010060424599475917,
+      "active_duration_days": 10.0,
+      "active_recovery": 0.7085547545903798,
+      "active_recovery_duration_days": 2.0
+    }
+  }
+}

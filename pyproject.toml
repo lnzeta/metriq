@@ -1,6 +1,6 @@
 [project]
 name = "metriq"
-version = "0.2.0"
+version = "0.3.0"
 description = "Fast, numpy-first financial performance statistics with strict validation and optional compatibility adapters."
 readme = "README.md"
 license = "AGPL-3.0-only"
@@ -38,6 +38,7 @@ dev = [
     "diff-cover>=9.0",
     "empyrical-reloaded==0.7.3",
     "ffn==1.4.1",
+    "financetoolkit>=2.4.1",
     "hypothesis>=6.100",
     "numba>=0.68.1",
     "pandas>=2.2,<4",
@@ -53,6 +54,7 @@ dev = [
     "skfolio==1.15.9",
     "syrupy>=4.7",
     "ty==0.0.114",
+    "vectorbt>=1.2.2",
 ]
 
 [build-system]

@@ -1,0 +1,72 @@
+{
+  "metadata": {
+    "generated_by": "tests/oracles/generate_p0_performanceanalytics.R",
+    "r_version": "R version 4.4.1 (2024-06-14)",
+    "performanceanalytics_version": "2.1.0",
+    "scale": 252,
+    "risk_free": 0,
+    "note": "Values are direct PerformanceAnalytics library outputs; no formulas are implemented here."
+  },
+  "cases": {
+    "mixed": {
+      "tracking_error": 0.20622546741485,
+      "active_premium_arithmetic": 0.097575480018288,
+      "m_squared_cagr_population": 0.190511154671629,
+      "m_squared_excess_geometric": 0.0400543667645525,
+      "m_squared_excess_arithmetic": 0.0458487286341094,
+      "m_squared_sortino_cagr": 0.239193491633904,
+      "minimum_track_record_length_ignored_moments": 323.802535562269,
+      "average_recovery": 8.45,
+      "average_length": 14.1,
+      "max_drawdown": 0.145963274002801
+    },
+    "up": {
+      "tracking_error": 0.167166103576093,
+      "active_premium_arithmetic": 0.0813162126779452,
+      "m_squared_cagr_population": 0.0562037889124267,
+      "m_squared_excess_geometric": 0.0664466741145473,
+      "m_squared_excess_arithmetic": 0.0658084746887925,
+      "m_squared_sortino_cagr": 0.0708389975732724,
+      "minimum_track_record_length_ignored_moments": 1961.45242669872,
+      "average_recovery": 4.75,
+      "average_length": 14.75,
+      "max_drawdown": 0.0608451612020322
+    },
+    "down": {
+      "tracking_error": 0.17271350007332,
+      "active_premium_arithmetic": 0.128352420574812,
+      "m_squared_cagr_population": -0.146175952365096,
+      "m_squared_excess_geometric": 0.316289358777383,
+      "m_squared_excess_arithmetic": 0.205164205525441,
+      "m_squared_sortino_cagr": -0.218687146163169,
+      "minimum_track_record_length_ignored_moments": null,
+      "average_recovery": 69,
+      "average_length": 121,
+      "max_drawdown": 0.114534128431747
+    },
+    "drawdown": {
+      "tracking_error": 0.0367004382781912,
+      "active_premium_arithmetic": -0.142227712249552,
+      "m_squared_cagr_population": -0.178872365929963,
+      "m_squared_excess_geometric": -0.029648689874138,
+      "m_squared_excess_arithmetic": -0.0250892211053639,
+      "m_squared_sortino_cagr": -0.287063717129565,
+      "minimum_track_record_length_ignored_moments": null,
+      "average_recovery": 71,
+      "average_length": 111,
+      "max_drawdown": 0.33102824143032
+    },
+    "short": {
+      "tracking_error": 0.1990886270041,
+      "active_premium_arithmetic": -0.753775302550062,
+      "m_squared_cagr_population": -0.00262549404638507,
+      "m_squared_excess_geometric": -0.428745894143599,
+      "m_squared_excess_arithmetic": -0.748563940227688,
+      "m_squared_sortino_cagr": -0.00864746834250277,
+      "minimum_track_record_length_ignored_moments": 147438.823794021,
+      "average_recovery": 3,
+      "average_length": 11,
+      "max_drawdown": 0.0345190898047973
+    }
+  }
+}

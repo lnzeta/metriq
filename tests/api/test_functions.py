@@ -10,6 +10,7 @@ import pytest
 
 import metriq as fs
 from metriq.api.registry import METRIC_SPECS, MetricSpec
+from metriq.core.drawdown import drawdown_episodes
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -263,6 +264,9 @@ def test_drawdown_structure(prepared: fs.Prepared) -> None:
     assert result.avg_drawdown == pytest.approx(np.mean(result.episodes.depth))
     assert result.avg_length_days == pytest.approx(np.mean(result.episodes.length))
     assert result.longest_length_days == float(np.max(result.episodes.length))
+    assert np.isfinite(result.max_recovery_days)
+    assert np.isfinite(result.longest_underwater_days)
+    assert result.longest_underwater_days >= result.avg_underwater_days
     assert fs.avg_drawdown(prepared) == pytest.approx(result.avg_drawdown)
     assert fs.avg_drawdown_days(prepared) == pytest.approx(result.avg_length_days)
 
@@ -299,6 +303,12 @@ def test_drawdown_without_episodes() -> None:
     assert np.isnan(result.avg_drawdown)
     assert np.isnan(result.avg_length_days)
     assert np.isnan(result.longest_length_days)
+    assert np.isnan(result.avg_time_to_trough_days)
+    assert np.isnan(result.avg_recovery_days)
+    assert np.isnan(result.avg_underwater_days)
+    assert np.isnan(result.max_recovery_days)
+    assert np.isnan(result.longest_underwater_days)
+    assert result.duration is None
     assert np.isnan(fs.avg_drawdown(prepared))
     assert np.isnan(fs.avg_drawdown_days(prepared))
 
@@ -319,3 +329,17 @@ def test_functions_accept_pandas_series_directly() -> None:
     prepared = fs.prepare(series)
     assert fs.cagr(series) == prepared.cagr()
     assert fs.volatility(series) == prepared.volatility()
+
+
+def test_empty_drawdown_duration_is_none() -> None:
+    """A directly constructed empty Drawdown has no current duration."""
+    empty = np.empty(0, dtype=np.float64)
+    dates = np.empty(0, dtype="datetime64[ns]")
+    episodes = drawdown_episodes(empty, dates)
+    drawdown = fs.Drawdown(
+        series=empty,
+        dates=dates,
+        episodes=episodes,
+        max_drawdown=float("nan"),
+    )
+    assert drawdown.duration is None

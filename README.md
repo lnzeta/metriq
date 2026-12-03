@@ -113,12 +113,25 @@ benchmark_metrics = prepared.compare(benchmark)
 benchmark_metrics.alpha
 benchmark_metrics.annualized_information_ratio
 
+fs.tracking_error(prepared, benchmark)
+fs.active_premium(prepared, benchmark)
+fs.m_squared(prepared, benchmark)
+fs.m_squared(prepared, benchmark, excess=True)
+fs.m_squared(prepared, benchmark, sortino=True)
+fs.m_squared(prepared, benchmark, return_basis="mean", ddof=1)
+
 drawdown = prepared.drawdown()
 drawdown.summary
 drawdown.avg_drawdown
 drawdown.avg_length_days
 fs.avg_drawdown(prepared)
 fs.avg_drawdown_days(prepared)
+drawdown.duration
+drawdown.avg_time_to_trough_days
+drawdown.avg_recovery_days
+drawdown.avg_underwater_days
+drawdown.max_recovery_days
+drawdown.longest_underwater_days
 
 fs.rolling_sharpe(prepared, 60)
 fs.rolling_sortino(prepared, 60)
@@ -141,6 +154,8 @@ fs.deflated_sharpe_ratio(prepared, trial_sharpe_ratios)
 fs.expected_max_sharpe_ratio(20, 0.05)
 fs.sharpe_confidence_interval(prepared, method="hac")
 fs.sharpe_difference_test(prepared, other)
+fs.minimum_track_record_length(prepared)
+fs.min_trl(prepared)
 ```
 
 `sample_weight` is available on the weighted risk primitives (`evar`, `edar`,
