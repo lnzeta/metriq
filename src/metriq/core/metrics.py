@@ -1280,6 +1280,15 @@ def recovery_factor(returns: object, rf: float = 0.0) -> float:
     return abs(total) / abs(worst)
 
 
+def _ulcer_from_drawdown(drawdown: FloatArray, size: int) -> float:
+    """Return the Ulcer Index from an already computed drawdown series."""
+    if drawdown.size == 0:
+        return float("nan")
+    with np.errstate(invalid="ignore", divide="ignore"):
+        mean_square = np.divide(float(np.sum(drawdown**2)), float(size - 1))
+        return float(np.sqrt(mean_square))
+
+
 def ulcer_index(returns: object) -> float:
     """Calculate the Ulcer Index (root mean square drawdown).
 
@@ -1290,12 +1299,7 @@ def ulcer_index(returns: object) -> float:
         The Ulcer Index.
     """
     array = _as_values(returns)
-    drawdown = auto_drawdown_series(array)
-    if drawdown.size == 0:
-        return float("nan")
-    with np.errstate(invalid="ignore", divide="ignore"):
-        mean_square = np.divide(float(np.sum(drawdown**2)), float(array.size - 1))
-        return float(np.sqrt(mean_square))
+    return _ulcer_from_drawdown(auto_drawdown_series(array), array.size)
 
 
 def serenity_index(returns: object, rf: float = 0.0) -> float:
@@ -1318,7 +1322,7 @@ def serenity_index(returns: object, rf: float = 0.0) -> float:
         return float("nan")
     drawdown = auto_drawdown_series(array)
     expected_shortfall = conditional_value_at_risk(drawdown, method="normal")
-    ulcer = ulcer_index(array)
+    ulcer = _ulcer_from_drawdown(drawdown, array.size)
     with np.errstate(invalid="ignore", divide="ignore"):
         pitfall = -expected_shortfall / standard_deviation
         denominator = ulcer * pitfall

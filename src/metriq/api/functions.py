@@ -114,7 +114,7 @@ def metrics(data: Prepared) -> Metrics:
     if not isinstance(data, Prepared):
         msg = f"metrics() requires a Prepared instance, got {type(data).__name__}"
         raise TypeError(msg)
-    return Metrics(data)
+    return Metrics(data, values=data._metric_values())  # noqa: SLF001
 
 
 def _resolve_benchmark(

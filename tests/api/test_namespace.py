@@ -91,3 +91,26 @@ def test_select_rejects_bad_names(prepared: mq.Prepared) -> None:
         metrics.select(["cagr", "cagr"])
     with pytest.raises(KeyError, match="unknown metric"):
         metrics.select(["cagr", "nope"])
+
+
+def test_namespaces_share_computed_values(
+    monkeypatch: pytest.MonkeyPatch, prepared: mq.Prepared
+) -> None:
+    """Separate namespaces reuse values computed for the same prepared series."""
+    seen: list[mq.Prepared] = []
+
+    def counted(data: mq.Prepared) -> float:
+        seen.append(data)
+        return 0.75
+
+    monkeypatch.setitem(namespace.METRIC_FUNCTIONS, "cagr", counted)
+    first = mq.metrics(prepared)
+    second = mq.metrics(prepared)
+    assert first.cagr == 0.75
+    assert second.cagr == 0.75
+    assert prepared.metrics(names=["cagr"]) == {"cagr": 0.75}
+    assert len(seen) == 1
+    dates = np.arange(4).astype("datetime64[D]").astype("datetime64[ns]")
+    other = mq.prepare([100.0, 101.0, 100.5, 102.0], dates=dates, kind="prices")
+    assert mq.metrics(other).cagr == 0.75
+    assert len(seen) == 2

@@ -25,10 +25,10 @@ class Metrics(Mapping[str, float]):
     this namespace; nothing is computed eagerly.
     """
 
-    def __init__(self, prepared: Prepared) -> None:
-        """Bind the namespace to a prepared series."""
+    def __init__(self, prepared: Prepared, values: dict[str, float] | None = None) -> None:
+        """Bind the namespace to a prepared series and an optional value cache."""
         self._prepared = prepared
-        self._cache: dict[str, float] = {}
+        self._cache: dict[str, float] = {} if values is None else values
 
     @property
     def prepared(self) -> Prepared:

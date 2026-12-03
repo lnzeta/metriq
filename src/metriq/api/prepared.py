@@ -8,7 +8,7 @@ implementation.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Literal, cast
 
 import numpy as np
 
@@ -94,6 +94,7 @@ class Prepared:
     name: str | None = None
     _prices: FloatArray = field(init=False, repr=False)
     _returns: FloatArray = field(init=False, repr=False)
+    _cache: dict[str, object] = field(default_factory=dict, init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         """Validate, derive the aligned views, and freeze every array."""
@@ -803,4 +804,8 @@ class Prepared:
         """Return scalar metrics as a mapping in the requested order."""
         from metriq.api.namespace import Metrics  # noqa: PLC0415
 
-        return Metrics(self).select(names)
+        return Metrics(self, values=self._metric_values()).select(names)
+
+    def _metric_values(self) -> dict[str, float]:
+        """Return the scalar metric values memoized on this prepared series."""
+        return cast("dict[str, float]", self._cache.setdefault("metrics", {}))
