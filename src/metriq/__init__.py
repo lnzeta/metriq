@@ -1,13 +1,4 @@
-"""Fast, numpy-first financial performance statistics.
-
-Build a validated series with :func:`metriq.metrics` and read every statistic
-through its methods::
-
-    metrics = metriq.metrics(prices, dates=dates, kind="prices")
-    metrics.sharpe()
-
-pandas is optional and imported only when a pandas object reaches the factory.
-"""
+""".. include:: ../../README.md"""
 
 from __future__ import annotations
 

@@ -26,6 +26,9 @@ htmlcov/
 junit*.xml
 .benchmarks/
 
+# Generated docs site
+site/
+
 # Build artifacts
 build/
 dist/
