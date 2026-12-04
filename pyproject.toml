@@ -173,8 +173,8 @@ coverage-delta = "diff-cover coverage.xml --fail-under=100"
 complexity = "complexipy"
 bench = "pytest -m performance -q -s"
 docs-metrics = { cmd = "python scripts/generate_metrics_docs.py", help = "Regenerate docs/metrics.md from the metric registry." }
-docs = { cmd = "pdoc --docformat google --math --mermaid -o site metriq", help = "Build the pdoc API site into site/." }
-docs-serve = { cmd = "pdoc --docformat google --math --mermaid -n -p 8000 metriq", help = "Preview the pdoc API site at http://localhost:8000." }
+docs = { cmd = "pdoc -t docs/pdoc --docformat google --math --mermaid -o site metriq", help = "Build the pdoc API site into site/." }
+docs-serve = { cmd = "pdoc -t docs/pdoc --docformat google --math --mermaid -n -p 8000 metriq", help = "Preview the pdoc API site at http://localhost:8000." }
 profile = { cmd = "pyinstrument -i 0.001 scripts/profile_consumer.py --no-cprofile", help = "Sample the consumer API with pyinstrument (terminal call tree)." }
 profile-artifacts = { cmd = "python scripts/profile_consumer.py", help = "cProfile the consumer API; writes tmp/profile/{profile.json,cold.prof,steady.prof} with per-scenario timings." }
 test-profile = { cmd = "pyinstrument -i 0.01 -m pytest -q -n 0 -m 'not performance'", help = "Sample the test suite with pyinstrument (slow included, performance excluded)." }
