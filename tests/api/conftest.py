@@ -29,9 +29,9 @@ def prices() -> np.ndarray:
 
 
 @pytest.fixture
-def prepared(prices: np.ndarray, dates: np.ndarray) -> mq.Prepared:
+def prepared(prices: np.ndarray, dates: np.ndarray) -> mq.Metrics:
     """A prepared price series."""
-    return mq.prepare(prices, dates=dates, kind="prices", name="NAV")
+    return mq.metrics(prices, dates=dates, kind="prices", name="NAV")
 
 
 @pytest.fixture
@@ -49,6 +49,6 @@ def long_prices(long_dates: np.ndarray) -> np.ndarray:
 
 
 @pytest.fixture
-def long_prepared(long_prices: np.ndarray, long_dates: np.ndarray) -> mq.Prepared:
+def long_prepared(long_prices: np.ndarray, long_dates: np.ndarray) -> mq.Metrics:
     """Return a prepared three-year price series."""
-    return mq.prepare(long_prices, dates=long_dates, kind="prices", name="NAV")
+    return mq.metrics(long_prices, dates=long_dates, kind="prices", name="NAV")

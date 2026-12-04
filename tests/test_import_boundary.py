@@ -42,10 +42,10 @@ series = pd.Series(
     index=pd.date_range("2024-01-01", periods=4),
     name="NAV",
 )
-prepared = mq.prepare(series)
+prepared = mq.metrics(series)
 assert prepared.name == "NAV"
 assert prepared.kind == "prices"
-assert np.isnan(prepared.returns[0])
+assert np.isnan(prepared.inputs().returns()[0])
 assert np.isfinite(prepared.cagr())
 print(prepared.volatility())
 """
@@ -75,9 +75,9 @@ import metriq as mq
 
 dates = np.arange(20).astype("datetime64[D]").astype("datetime64[ns]")
 returns = np.linspace(0.001, 0.002, 20)
-strategy = mq.prepare(returns, dates=dates, kind="returns")
-benchmark = mq.prepare(returns * 0.5, dates=dates, kind="returns")
-mq.rolling_capture(strategy, benchmark, 2)
+strategy = mq.metrics(returns, dates=dates, kind="returns")
+benchmark = mq.metrics(returns * 0.5, dates=dates, kind="returns")
+strategy.compare(benchmark).rolling_capture(2)
 assert "numba" not in sys.modules, "small rolling call imported numba"
 """
 

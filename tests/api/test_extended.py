@@ -33,22 +33,21 @@ def test_benchmark_functions_accept_raw_and_prepared() -> None:
     returns = _returns()
     benchmark = _benchmark()
     dates = _dates(returns.size)
-    prepared = mq.prepare(returns, dates=dates, kind="returns")
-    benchmark_prepared = mq.prepare(benchmark, dates=dates, kind="returns")
+    prepared = mq.metrics(returns, dates=dates, kind="returns")
+    benchmark_prepared = mq.metrics(benchmark, dates=dates, kind="returns")
 
+    comparison = prepared.compare(benchmark_prepared)
+    reduced = prepared.compare(benchmark)
     for name in ("capture", "up_capture", "down_capture", "up_down_capture"):
-        function = getattr(mq, name)
-        raw = function(prepared, benchmark_prepared)
-        prepared_result = function(prepared, benchmark)
-        assert raw == pytest.approx(prepared_result)
+        assert getattr(comparison, name)() == pytest.approx(getattr(reduced, name)())
 
-    alpha, beta = mq.alpha_beta(prepared, benchmark_prepared)
+    alpha, beta = prepared.compare(benchmark_prepared).alpha_beta()
     assert np.isfinite(alpha)
     assert np.isfinite(beta)
-    assert mq.information_ratio(prepared, benchmark_prepared) == pytest.approx(
+    assert prepared.compare(benchmark_prepared).information_ratio() == pytest.approx(
         float(np.mean(returns - benchmark) / np.std(returns - benchmark, ddof=1))
     )
-    batting = mq.batting_average(prepared, benchmark_prepared)
+    batting = prepared.compare(benchmark_prepared).batting_average()
     assert 0.0 <= batting.overall <= 1.0
     assert 0.0 <= batting.up_market <= 1.0
     assert 0.0 <= batting.down_market <= 1.0
@@ -59,39 +58,51 @@ def test_benchmark_metrics_namespace_matches_functions() -> None:
     returns = _returns()
     benchmark = _benchmark()
     dates = _dates(returns.size)
-    prepared = mq.prepare(returns, dates=dates, kind="returns")
-    benchmark_prepared = mq.prepare(benchmark, dates=dates, kind="returns")
+    prepared = mq.metrics(returns, dates=dates, kind="returns")
+    benchmark_prepared = mq.metrics(benchmark, dates=dates, kind="returns")
     metrics = prepared.compare(benchmark_prepared)
 
-    assert metrics.alpha_beta == pytest.approx(mq.alpha_beta(prepared, benchmark_prepared))
-    assert metrics.alpha == pytest.approx(mq.alpha(prepared, benchmark_prepared))
-    assert metrics.beta == pytest.approx(mq.beta(prepared, benchmark_prepared))
-    assert metrics.correlation == pytest.approx(mq.correlation(prepared, benchmark_prepared))
-    assert metrics.r_squared == pytest.approx(mq.r_squared(prepared, benchmark_prepared))
-    assert metrics.information_ratio == pytest.approx(
-        mq.information_ratio(prepared, benchmark_prepared)
+    assert metrics.alpha_beta() == pytest.approx(prepared.compare(benchmark_prepared).alpha_beta())
+    assert metrics.alpha() == pytest.approx(prepared.compare(benchmark_prepared).alpha())
+    assert metrics.beta() == pytest.approx(prepared.compare(benchmark_prepared).beta())
+    assert metrics.correlation() == pytest.approx(
+        prepared.compare(benchmark_prepared).correlation()
     )
-    assert metrics.annualized_information_ratio == pytest.approx(
-        mq.annualized_information_ratio(prepared, benchmark_prepared)
+    assert metrics.r_squared() == pytest.approx(prepared.compare(benchmark_prepared).r_squared())
+    assert metrics.information_ratio() == pytest.approx(
+        prepared.compare(benchmark_prepared).information_ratio()
     )
-    assert metrics.treynor_ratio == pytest.approx(mq.treynor_ratio(prepared, benchmark_prepared))
-    assert metrics.up_alpha_beta == pytest.approx(mq.up_alpha_beta(prepared, benchmark_prepared))
-    assert metrics.down_alpha_beta == pytest.approx(
-        mq.down_alpha_beta(prepared, benchmark_prepared)
+    assert metrics.annualized_information_ratio() == pytest.approx(
+        prepared.compare(benchmark_prepared).annualized_information_ratio()
     )
-    assert metrics.beta_fragility_heuristic == pytest.approx(
-        mq.beta_fragility_heuristic(prepared, benchmark_prepared)
+    assert metrics.treynor_ratio() == pytest.approx(
+        prepared.compare(benchmark_prepared).treynor_ratio()
     )
-    assert metrics.capture == pytest.approx(mq.capture(prepared, benchmark_prepared))
-    assert metrics.up_capture == pytest.approx(mq.up_capture(prepared, benchmark_prepared))
-    assert metrics.down_capture == pytest.approx(mq.down_capture(prepared, benchmark_prepared))
-    assert metrics.up_down_capture == pytest.approx(
-        mq.up_down_capture(prepared, benchmark_prepared)
+    assert metrics.up_alpha_beta() == pytest.approx(
+        prepared.compare(benchmark_prepared).up_alpha_beta()
     )
-    assert metrics.batting_average == mq.batting_average(prepared, benchmark_prepared)
-    assert metrics.tracking_error == pytest.approx(mq.tracking_error(prepared, benchmark_prepared))
-    assert metrics.active_premium == pytest.approx(mq.active_premium(prepared, benchmark_prepared))
-    assert metrics.m_squared == pytest.approx(mq.m_squared(prepared, benchmark_prepared))
+    assert metrics.down_alpha_beta() == pytest.approx(
+        prepared.compare(benchmark_prepared).down_alpha_beta()
+    )
+    assert metrics.beta_fragility_heuristic() == pytest.approx(
+        prepared.compare(benchmark_prepared).beta_fragility_heuristic()
+    )
+    assert metrics.capture() == pytest.approx(prepared.compare(benchmark_prepared).capture())
+    assert metrics.up_capture() == pytest.approx(prepared.compare(benchmark_prepared).up_capture())
+    assert metrics.down_capture() == pytest.approx(
+        prepared.compare(benchmark_prepared).down_capture()
+    )
+    assert metrics.up_down_capture() == pytest.approx(
+        prepared.compare(benchmark_prepared).up_down_capture()
+    )
+    assert metrics.batting_average() == prepared.compare(benchmark_prepared).batting_average()
+    assert metrics.tracking_error() == pytest.approx(
+        prepared.compare(benchmark_prepared).tracking_error()
+    )
+    assert metrics.active_premium() == pytest.approx(
+        prepared.compare(benchmark_prepared).active_premium()
+    )
+    assert metrics.m_squared() == pytest.approx(prepared.compare(benchmark_prepared).m_squared())
 
 
 def test_benchmark_metrics_accepts_raw_benchmark() -> None:
@@ -99,9 +110,9 @@ def test_benchmark_metrics_accepts_raw_benchmark() -> None:
     returns = _returns()
     benchmark = _benchmark()
     dates = _dates(returns.size)
-    prepared = mq.prepare(returns, dates=dates, kind="returns")
+    prepared = mq.metrics(returns, dates=dates, kind="returns")
     metrics = prepared.compare(benchmark)
-    assert np.isfinite(metrics.correlation)
+    assert np.isfinite(metrics.correlation())
 
 
 def test_benchmark_metrics_accepts_explicit_benchmark_dates() -> None:
@@ -109,14 +120,14 @@ def test_benchmark_metrics_accepts_explicit_benchmark_dates() -> None:
     returns = _returns()
     benchmark = _benchmark()
     dates = _dates(returns.size)
-    prepared = mq.prepare(returns, dates=dates, kind="returns")
+    prepared = mq.metrics(returns, dates=dates, kind="returns")
     metrics = prepared.compare(benchmark, benchmark_dates=dates, benchmark_kind="returns")
-    assert np.isfinite(metrics.correlation)
+    assert np.isfinite(metrics.correlation())
 
 
 def test_benchmark_metrics_reraises_unrelated_prepare_errors() -> None:
     """An empty benchmark is rejected instead of silently aligned."""
-    prepared = mq.prepare(_returns(), dates=_dates(300), kind="returns")
+    prepared = mq.metrics(_returns(), dates=_dates(300), kind="returns")
     with pytest.raises(ValueError, match="empty"):
         prepared.compare(np.array([]))
 
@@ -127,10 +138,10 @@ def test_benchmark_metrics_reject_series_rf() -> None:
     benchmark = _benchmark()
     dates = _dates(returns.size)
     rf = np.full(returns.size, 0.01)
-    prepared = mq.prepare(returns, dates=dates, kind="returns", rf=rf)
-    benchmark_prepared = mq.prepare(benchmark, dates=dates, kind="returns")
+    prepared = mq.metrics(returns, dates=dates, kind="returns", rf=rf)
+    benchmark_prepared = mq.metrics(benchmark, dates=dates, kind="returns")
     with pytest.raises(TypeError, match="scalar risk-free"):
-        _ = prepared.compare(benchmark_prepared).alpha
+        _ = prepared.compare(benchmark_prepared).alpha()
 
 
 def test_benchmark_alignment_uses_common_dates() -> None:
@@ -138,37 +149,37 @@ def test_benchmark_alignment_uses_common_dates() -> None:
     returns = _returns()
     dates = _dates(returns.size)
     benchmark = _benchmark()
-    prepared = mq.prepare(returns, dates=dates, kind="returns")
-    shifted = mq.prepare(benchmark[50:], dates=dates[50:], kind="returns")
-    aligned = mq.capture(prepared, shifted)
+    prepared = mq.metrics(returns, dates=dates, kind="returns")
+    shifted = mq.metrics(benchmark[50:], dates=dates[50:], kind="returns")
+    aligned = prepared.compare(shifted).capture()
     assert np.isfinite(aligned)
 
 
 def test_risk_measures_bounds_and_weighting() -> None:
     """Drawdown risk measures respect their ordering and weights."""
     returns = _returns()
-    prepared = mq.prepare(returns, dates=_dates(returns.size), kind="returns")
+    prepared = mq.metrics(returns, dates=_dates(returns.size), kind="returns")
     beta = 0.95
-    assert mq.dar(prepared, beta=beta) <= mq.cdar(prepared, beta=beta)
-    assert mq.cdar(prepared, beta=beta) <= mq.edar(prepared, beta=beta)
+    assert prepared.dar(beta=beta) <= prepared.cdar(beta=beta)
+    assert prepared.cdar(beta=beta) <= prepared.edar(beta=beta)
 
     weights = np.linspace(0.5, 1.5, returns.size)
-    weighted = mq.evar(prepared, sample_weight=weights)
-    unweighted = mq.evar(prepared)
+    weighted = prepared.evar(sample_weight=weights)
+    unweighted = prepared.evar()
     assert np.isfinite(weighted)
     assert weighted != pytest.approx(unweighted)
 
-    assert mq.gini(prepared) >= 0.0
-    assert mq.mad(prepared) >= 0.0
-    assert mq.entropic_risk(prepared) >= 0.0
-    assert mq.first_lower_partial_moment(prepared) >= 0.0
-    assert mq.fourth_lower_partial_moment(prepared) >= 0.0
+    assert prepared.gini() >= 0.0
+    assert prepared.mad() >= 0.0
+    assert prepared.entropic_risk() >= 0.0
+    assert prepared.first_lower_partial_moment() >= 0.0
+    assert prepared.fourth_lower_partial_moment() >= 0.0
 
 
-def test_prepared_methods_and_metrics_namespace_agree() -> None:
+def test_methods_and_results_agree() -> None:
     """Extended scalar methods match canonical functions and namespace values."""
     returns = _returns()
-    prepared = mq.prepare(returns, dates=_dates(returns.size), kind="returns")
+    prepared = mq.metrics(returns, dates=_dates(returns.size), kind="returns")
     names = (
         "downside_risk",
         "stability",
@@ -183,33 +194,31 @@ def test_prepared_methods_and_metrics_namespace_agree() -> None:
         "fourth_lower_partial_moment",
         "probabilistic_sharpe_ratio",
     )
-    metrics = prepared.metrics()
+    metrics = prepared.compute()
     for name in names:
-        assert name in mq.METRIC_NAMES
-        assert getattr(prepared, name)() == getattr(mq, name)(prepared)
-        assert metrics[name] == getattr(mq, name)(prepared)
+        assert getattr(prepared, name)() == getattr(metrics, name)
 
 
 def test_inference_results_are_structured() -> None:
     """Inference functions return the documented result bundles."""
     returns = _returns()
     dates = _dates(returns.size)
-    prepared = mq.prepare(returns, dates=dates, kind="returns")
+    prepared = mq.metrics(returns, dates=dates, kind="returns")
 
-    interval = mq.sharpe_confidence_interval(prepared)
+    interval = prepared.sharpe_confidence_interval()
     assert prepared.sharpe_confidence_interval().n_obs == returns.size
     assert interval.n_obs == returns.size
     assert interval.ci_lower <= interval.sr_an <= interval.ci_upper
     assert 0.0 <= interval.p_value <= 1.0
 
     trials = np.linspace(-0.05, 0.2, 25)
-    deflated = mq.deflated_sharpe_ratio(prepared, trials)
+    deflated = prepared.deflated_sharpe_ratio(trials)
     assert 0.0 <= deflated <= 1.0
-    expected = mq.expected_max_sharpe_ratio(25, float(np.std(trials, ddof=1)))
+    expected = mq.Metrics.expected_max_sharpe_ratio(25, float(np.std(trials, ddof=1)))
     assert np.isfinite(expected)
 
     other = _benchmark()
-    difference = mq.sharpe_difference_test(prepared, other, other_dates=dates, other_kind="returns")
+    difference = prepared.sharpe_difference_test(other, other_dates=dates, other_kind="returns")
     assert difference.n_obs == returns.size
     assert np.isfinite(difference.difference)
     assert 0.0 <= difference.p_value <= 1.0
@@ -217,9 +226,9 @@ def test_inference_results_are_structured() -> None:
 
 def test_benchmark_functions_require_matching_lengths() -> None:
     """A raw benchmark whose values and dates disagree is rejected."""
-    prepared = mq.prepare(_returns(), dates=_dates(300), kind="returns")
+    prepared = mq.metrics(_returns(), dates=_dates(300), kind="returns")
     with pytest.raises(ValueError, match="length"):
-        mq.information_ratio(prepared, _benchmark(200), benchmark_dates=_dates(300))
+        prepared.compare(_benchmark(200), benchmark_dates=_dates(300)).information_ratio()
 
 
 def test_rolling_api_alignment_and_warmup() -> None:
@@ -227,7 +236,7 @@ def test_rolling_api_alignment_and_warmup() -> None:
     returns = _returns()
     benchmark = _benchmark()
     dates = _dates(returns.size)
-    prepared = mq.prepare(returns, dates=dates, kind="returns")
+    prepared = mq.metrics(returns, dates=dates, kind="returns")
     for name in (
         "rolling_sharpe",
         "rolling_sortino",
@@ -236,40 +245,41 @@ def test_rolling_api_alignment_and_warmup() -> None:
         "rolling_max_drawdown",
         "rolling_cagr",
     ):
-        result = getattr(mq, name)(prepared, 60)
+        result = getattr(prepared, name)(60)
         assert result.shape == returns.shape
         assert np.isnan(result[:59]).all()
         assert np.isfinite(result[59:]).all()
+    comparison = prepared.compare(benchmark)
     for name in (
         "rolling_beta",
         "rolling_alpha",
         "rolling_capture",
-        "rolling_excess_sharpe",
         "rolling_up_capture",
         "rolling_down_capture",
         "rolling_up_down_capture",
         "rolling_correlation",
+        "rolling_excess_sharpe",
     ):
-        result = getattr(mq, name)(prepared, benchmark, 60)
+        result = getattr(comparison, name)(60)
         assert result.shape == returns.shape
         assert np.isnan(result[:59]).all()
-    alpha, beta = mq.rolling_alpha_beta(prepared, benchmark, 60)
+    alpha, beta = prepared.compare(benchmark).rolling_alpha_beta(60)
     assert alpha.shape == returns.shape
     assert beta.shape == returns.shape
     assert np.isnan(alpha[:59]).all()
     assert np.isnan(beta[:59]).all()
     prices = np.cumprod(1.0 + returns) * 100.0
-    price_prepared = mq.prepare(prices, dates=dates, kind="prices")
-    price_drawdown = mq.rolling_max_drawdown(price_prepared, 60)
+    price_prepared = mq.metrics(prices, dates=dates, kind="prices")
+    price_drawdown = price_prepared.rolling_max_drawdown(60)
     assert price_drawdown.shape == returns.shape
     assert np.isnan(price_drawdown[:59]).all()
 
 
 def test_benchmark_preparation_reraises_unrelated_errors() -> None:
     """An empty benchmark is rejected rather than silently aligned."""
-    prepared = mq.prepare(_returns(), dates=_dates(300), kind="returns")
+    prepared = mq.metrics(_returns(), dates=_dates(300), kind="returns")
     with pytest.raises(ValueError, match="empty"):
-        mq.capture(prepared, np.array([]))
+        prepared.compare(np.array([])).capture()
 
 
 def test_p0_benchmark_api_variants() -> None:
@@ -277,37 +287,33 @@ def test_p0_benchmark_api_variants() -> None:
     returns = _returns()
     benchmark = _benchmark()
     dates = _dates(returns.size)
-    prepared = mq.prepare(returns, dates=dates, kind="returns")
-    benchmark_prepared = mq.prepare(benchmark, dates=dates, kind="returns")
+    prepared = mq.metrics(returns, dates=dates, kind="returns")
+    benchmark_prepared = mq.metrics(benchmark, dates=dates, kind="returns")
 
-    assert mq.tracking_error(prepared, benchmark_prepared, annualize=False) == pytest.approx(
-        mq.tracking_error(prepared, benchmark_prepared) / np.sqrt(prepared.annualization)
+    assert prepared.compare(benchmark_prepared).tracking_error(annualize=False) == pytest.approx(
+        prepared.compare(benchmark_prepared).tracking_error() / np.sqrt(prepared.annualization)
     )
-    assert mq.active_premium(prepared, benchmark_prepared, basis="arithmetic") != pytest.approx(
-        mq.active_premium(prepared, benchmark_prepared)
+    assert prepared.compare(benchmark_prepared).active_premium(basis="arithmetic") != pytest.approx(
+        prepared.compare(benchmark_prepared).active_premium()
     )
 
-    standard = mq.m_squared(prepared, benchmark_prepared)
-    assert mq.m_squared(prepared, benchmark_prepared, return_basis="mean") != pytest.approx(
+    standard = prepared.compare(benchmark_prepared).m_squared()
+    assert prepared.compare(benchmark_prepared).m_squared(return_basis="mean") != pytest.approx(
         standard
     )
-    assert mq.m_squared(prepared, benchmark_prepared, sortino=True) != pytest.approx(standard)
-    assert mq.m_squared(prepared, benchmark_prepared, excess=True) != pytest.approx(standard)
-    assert mq.m_squared(
-        prepared, benchmark_prepared, excess=True, basis="arithmetic"
-    ) != pytest.approx(mq.m_squared(prepared, benchmark_prepared, excess=True))
+    assert prepared.compare(benchmark_prepared).m_squared(sortino=True) != pytest.approx(standard)
+    assert prepared.compare(benchmark_prepared).m_squared(excess=True) != pytest.approx(standard)
+    assert prepared.compare(benchmark_prepared).m_squared(
+        excess=True, basis="arithmetic"
+    ) != pytest.approx(prepared.compare(benchmark_prepared).m_squared(excess=True))
 
 
 def test_minimum_track_record_length_api() -> None:
     """MinTRL returns a dataclass through both public names."""
     returns = _returns()
-    prepared = mq.prepare(returns, dates=_dates(returns.size), kind="returns")
-    result = mq.minimum_track_record_length(prepared, benchmark_sharpe=-0.1)
+    prepared = mq.metrics(returns, dates=_dates(returns.size), kind="returns")
+    result = prepared.minimum_track_record_length(benchmark_sharpe=-0.1)
     assert result == prepared.minimum_track_record_length(benchmark_sharpe=-0.1)
-    assert result == prepared.min_trl(benchmark_sharpe=-0.1)
-    assert mq.min_trl(prepared, benchmark_sharpe=-0.1) == result
-    assert "minimum_track_record_length" not in mq.METRIC_NAMES
-    assert "min_trl" not in mq.METRIC_NAMES
     assert np.isfinite(result.observations)
     assert result.years == pytest.approx(result.observations / prepared.annualization)
     ignored = prepared.minimum_track_record_length(
@@ -322,8 +328,8 @@ def test_drawdown_duration_api() -> None:
     """The current drawdown dataclass exposes peak, trough, depth, and recovery."""
     returns = np.array([0.01, 0.02, -0.05, -0.02, 0.01])
     dates = _dates(returns.size)
-    prepared = mq.prepare(returns, dates=dates, kind="returns")
-    duration = prepared.drawdown().duration
+    prepared = mq.metrics(returns, dates=dates, kind="returns")
+    duration = prepared.drawdown().duration()
     assert isinstance(duration, mq.DrawdownDuration)
     assert duration.recovered is False
     assert duration.depth < 0.0
@@ -332,5 +338,5 @@ def test_drawdown_duration_api() -> None:
     assert duration.peak < duration.trough <= dates[-1]
 
     rising = np.array([0.01, 0.01, 0.01])
-    rising_prepared = mq.prepare(rising, dates=_dates(rising.size), kind="returns")
-    assert rising_prepared.drawdown().duration is None
+    rising_prepared = mq.metrics(rising, dates=_dates(rising.size), kind="returns")
+    assert rising_prepared.drawdown().duration() is None

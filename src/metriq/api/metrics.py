@@ -1,17 +1,21 @@
-"""Immutable prepared series plus convenience methods.
+"""Validated series object, inputs view, and metric result.
 
-The module-level functions in :mod:`metriq.api.functions` are canonical;
-every method here delegates to them so both entry points share one
-implementation.
+The public surface is the :func:`metriq.metrics` factory and the methods of
+:class:`Metrics`; result types are :class:`Inputs`, :class:`MetricsResult`,
+and :class:`~metriq.api.benchmark.BenchmarkMetrics`.
 """
 
 from __future__ import annotations
 
+import functools
+import sys
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import numpy as np
 
+from metriq.api.registry import METRIC_SPECS
+from metriq.core import returns as core_returns
 from metriq.core.returns import simple_returns, to_prices
 from metriq.core.types import (
     DateArray,
@@ -20,16 +24,22 @@ from metriq.core.types import (
     as_datetime64_ns,
     as_float64_1d,
     as_kind,
+    detect_kind,
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Callable
+    from types import ModuleType
 
     from metriq.api.benchmark import BenchmarkMetrics
     from metriq.api.drawdown import Drawdown
     from metriq.core.dates import Frequency
     from metriq.core.drawdown import BaselinePolicy, EpisodePolicy
-    from metriq.core.inference import MinimumTrackRecordLength, SharpeConfidenceInterval
+    from metriq.core.inference import (
+        MinimumTrackRecordLength,
+        SharpeConfidenceInterval,
+        SharpeDifferenceTest,
+    )
     from metriq.core.metrics import (
         CagrBasis,
         CvarMethod,
@@ -41,6 +51,8 @@ if TYPE_CHECKING:
 type RfValue = float | FloatArray
 
 _DEFAULT_ANNUALIZATION = 252.0
+METRIC_FUNCTIONS = {spec.name: spec.function for spec in METRIC_SPECS}
+METRIC_NAMES = tuple(METRIC_FUNCTIONS)
 
 
 def _normalize_rf(rf: object, n_obs: int) -> RfValue:
@@ -64,14 +76,14 @@ def _normalize_rf(rf: object, n_obs: int) -> RfValue:
     return array
 
 
-@dataclass(frozen=True, slots=True, eq=False)
-class Prepared:
+@dataclass(frozen=True, slots=True, eq=False, init=False)
+class Metrics:
     """A validated series and the facts needed to compute metrics on it.
 
-    Build instances with :func:`metriq.prepare` instead of calling the
-    constructor directly.  ``values`` keeps the caller's original semantics
-    (prices or returns); ``prices`` and ``returns`` are aligned views derived
-    once during construction.
+    Build instances with :func:`metriq.metrics`.  The direct constructor is
+    not part of the public surface.  ``values`` keeps the caller's original
+    semantics (prices or returns); the priced and return views are derived
+    once during construction and exposed through :meth:`inputs`.
 
     Args:
         values: Price levels or simple returns.
@@ -95,6 +107,31 @@ class Prepared:
     _prices: FloatArray = field(init=False, repr=False)
     _returns: FloatArray = field(init=False, repr=False)
     _cache: dict[str, object] = field(default_factory=dict, init=False, repr=False, compare=False)
+
+    @classmethod
+    def _create(
+        cls,
+        values: object,
+        dates: object,
+        kind: object,
+        *,
+        annualization: float = _DEFAULT_ANNUALIZATION,
+        rf: object = 0.0,
+        name: str | None = None,
+    ) -> Metrics:
+        """Build a validated instance; used only by :func:`metriq.metrics`."""
+        instance = cls.__new__(cls)
+        object.__setattr__(instance, "values", values)
+        object.__setattr__(instance, "dates", dates)
+        object.__setattr__(instance, "kind", kind)
+        object.__setattr__(instance, "annualization", annualization)
+        object.__setattr__(instance, "rf", rf)
+        object.__setattr__(instance, "name", name)
+        object.__setattr__(instance, "_prices", values)
+        object.__setattr__(instance, "_returns", values)
+        object.__setattr__(instance, "_cache", {})
+        instance.__post_init__()
+        return instance
 
     def __post_init__(self) -> None:
         """Validate, derive the aligned views, and freeze every array."""
@@ -137,16 +174,6 @@ class Prepared:
         object.__setattr__(self, "_returns", returns)
 
     @property
-    def prices(self) -> FloatArray:
-        """Price levels, derived from returns with a 1.0 starting level."""
-        return self._prices
-
-    @property
-    def returns(self) -> FloatArray:
-        """Per-period simple returns; the first value is NaN for prices input."""
-        return self._returns
-
-    @property
     def n_obs(self) -> int:
         """Number of observations."""
         return int(self.values.size)
@@ -154,6 +181,26 @@ class Prepared:
     def __len__(self) -> int:
         """Return the number of observations."""
         return self.n_obs
+
+    def inputs(self) -> Inputs:
+        """Return the validated input data behind these metrics."""
+        cached = self._cache.get("inputs")
+        if cached is None:
+            cached = Inputs(
+                self._prices,
+                self._returns,
+                self.dates,
+                self.kind,
+                self.annualization,
+                self.rf,
+                self.name,
+            )
+            self._cache["inputs"] = cached
+        return cast("Inputs", cached)
+
+    def compute(self, *, eager: bool = False) -> MetricsResult:
+        """Return a lazy (default) or eagerly populated metric result."""
+        return MetricsResult(self, eager=eager)
 
     def cagr(self, *, basis: CagrBasis = "calendar") -> float:
         """Return the compound annual growth rate."""
@@ -729,24 +776,6 @@ class Prepared:
             include_kurtosis=include_kurtosis,
         )
 
-    def min_trl(
-        self,
-        *,
-        benchmark_sharpe: float = 0.0,
-        confidence: float = 0.95,
-        risk_free_rate: float = 0.0,
-        include_skewness: bool = True,
-        include_kurtosis: bool = True,
-    ) -> MinimumTrackRecordLength:
-        """Alias for :meth:`minimum_track_record_length`."""
-        return self.minimum_track_record_length(
-            benchmark_sharpe=benchmark_sharpe,
-            confidence=confidence,
-            risk_free_rate=risk_free_rate,
-            include_skewness=include_skewness,
-            include_kurtosis=include_kurtosis,
-        )
-
     def sharpe_confidence_interval(
         self,
         *,
@@ -777,35 +806,301 @@ class Prepared:
     ) -> BenchmarkMetrics:
         """Return a benchmark-relative metric namespace aligned on common dates."""
         from metriq.api.benchmark import BenchmarkMetrics  # noqa: PLC0415
-        from metriq.api.prepare import prepare  # noqa: PLC0415
 
-        if isinstance(benchmark, Prepared):
+        if isinstance(benchmark, Metrics):
             benchmark_prepared = benchmark
         elif benchmark_dates is None:
             try:
-                benchmark_prepared = prepare(benchmark, kind=benchmark_kind)
+                benchmark_prepared = metrics(benchmark, kind=benchmark_kind)
             except ValueError as exc:
                 if "dates are required" not in str(exc):
                     raise
-                benchmark_prepared = prepare(
+                benchmark_prepared = metrics(
                     benchmark,
                     dates=self.dates,
                     kind=benchmark_kind,
                 )
         else:
-            benchmark_prepared = prepare(
+            benchmark_prepared = metrics(
                 benchmark,
                 dates=benchmark_dates,
                 kind=benchmark_kind,
             )
         return BenchmarkMetrics(self, benchmark_prepared)
 
-    def metrics(self, names: Iterable[str] | None = None) -> dict[str, float]:
-        """Return scalar metrics as a mapping in the requested order."""
-        from metriq.api.namespace import Metrics  # noqa: PLC0415
+    def rolling_sharpe(self, window: int, **options: Any) -> FloatArray:
+        """Return a rolling Sharpe ratio."""
+        from metriq.api.functions import rolling_sharpe  # noqa: PLC0415
 
-        return Metrics(self, values=self._metric_values()).select(names)
+        return rolling_sharpe(self, window, **options)
+
+    def rolling_sortino(self, window: int, **options: Any) -> FloatArray:
+        """Return a rolling Sortino ratio."""
+        from metriq.api.functions import rolling_sortino  # noqa: PLC0415
+
+        return rolling_sortino(self, window, **options)
+
+    def rolling_volatility(self, window: int, **options: Any) -> FloatArray:
+        """Return a rolling volatility."""
+        from metriq.api.functions import rolling_volatility  # noqa: PLC0415
+
+        return rolling_volatility(self, window, **options)
+
+    def rolling_downside_risk(self, window: int, **options: Any) -> FloatArray:
+        """Return a rolling downside risk."""
+        from metriq.api.functions import rolling_downside_risk  # noqa: PLC0415
+
+        return rolling_downside_risk(self, window, **options)
+
+    def rolling_max_drawdown(self, window: int, **options: Any) -> FloatArray:
+        """Return a rolling maximum drawdown."""
+        from metriq.api.functions import rolling_max_drawdown  # noqa: PLC0415
+
+        return rolling_max_drawdown(self, window, **options)
+
+    def rolling_cagr(self, window: int, **options: Any) -> FloatArray:
+        """Return a rolling compound annual growth rate."""
+        from metriq.api.functions import rolling_cagr  # noqa: PLC0415
+
+        return rolling_cagr(self, window, **options)
+
+    def deflated_sharpe_ratio(self, trial_sharpe_ratios: object, **options: Any) -> float:
+        """Return the deflated Sharpe ratio after a selection search."""
+        from metriq.api.functions import deflated_sharpe_ratio  # noqa: PLC0415
+
+        return deflated_sharpe_ratio(self, trial_sharpe_ratios, **options)
+
+    @staticmethod
+    def expected_max_sharpe_ratio(
+        n_trials: float,
+        trial_sharpe_ratio_std: float,
+        trial_sharpe_ratio_mean: float = 0.0,
+    ) -> float:
+        """Return the expected maximum Sharpe ratio across independent trials."""
+        from metriq.api.functions import expected_max_sharpe_ratio  # noqa: PLC0415
+
+        return expected_max_sharpe_ratio(
+            n_trials,
+            trial_sharpe_ratio_std,
+            trial_sharpe_ratio_mean,
+        )
+
+    def sharpe_difference_test(self, other: object, **options: Any) -> SharpeDifferenceTest:
+        """Return the paired Sharpe-difference test against another sample."""
+        from metriq.api.functions import sharpe_difference_test  # noqa: PLC0415
+
+        return sharpe_difference_test(self, other, **options)
 
     def _metric_values(self) -> dict[str, float]:
-        """Return the scalar metric values memoized on this prepared series."""
+        """Return the scalar metric values memoized on this series."""
         return cast("dict[str, float]", self._cache.setdefault("metrics", {}))
+
+
+@dataclass(frozen=True, slots=True)
+class Inputs:
+    """Validated inputs behind a :class:`Metrics` instance."""
+
+    _prices: FloatArray
+    _returns: FloatArray
+    _dates: DateArray
+    _kind: Kind
+    _annualization: float
+    _rf: RfValue
+    _name: str | None
+    _cache: dict[str, FloatArray] = field(
+        default_factory=dict, init=False, repr=False, compare=False
+    )
+
+    def prices(self) -> FloatArray:
+        """Return price levels derived from the input."""
+        return self._prices
+
+    def returns(self) -> FloatArray:
+        """Return per-period simple returns."""
+        return self._returns
+
+    def excess_returns(
+        self, rf: float | object | None = None, *, drop_first: bool = False
+    ) -> FloatArray:
+        """Return returns minus the risk-free rate."""
+        value = self._rf if rf is None else rf
+        key = f"excess:{drop_first}:{value if np.isscalar(value) else 'array'}"
+        if key not in self._cache:
+            array = np.asarray(value, dtype=np.float64)
+            rate: float | object = float(array.item()) if array.ndim == 0 else value
+            self._cache[key] = core_returns.excess_returns(
+                self._returns,
+                rate,
+                annualization=self._annualization,
+                drop_first=drop_first,
+            )
+        return self._cache[key]
+
+    def dates(self) -> DateArray:
+        """Return the validated dates."""
+        return self._dates
+
+    def kind(self) -> Kind:
+        """Return ``"prices"`` or ``"returns"``."""
+        return self._kind
+
+    def annualization(self) -> float:
+        """Return periods per year."""
+        return self._annualization
+
+    def rf(self) -> RfValue:
+        """Return the risk-free rate input."""
+        return self._rf
+
+    def name(self) -> str | None:
+        """Return the optional series label."""
+        return self._name
+
+    def n_obs(self) -> int:
+        """Return the number of observations."""
+        return int(self._prices.size)
+
+    def __len__(self) -> int:
+        """Return the number of observations."""
+        return int(self._prices.size)
+
+
+class MetricsResult:
+    """Lazy or eager view of the zero-argument scalar metrics."""
+
+    def __init__(self, metrics: Metrics, *, eager: bool = False) -> None:
+        """Bind the result to a series, optionally computing every metric."""
+        self._metrics = metrics
+        self._values = metrics._metric_values()  # noqa: SLF001
+        if eager:
+            self.to_dict()
+
+    def __getattr__(self, name: str) -> float:
+        """Compute and cache one metric on first access."""
+        if name.startswith("_"):
+            raise AttributeError(name)
+        if name not in METRIC_FUNCTIONS:
+            msg = f"unknown metric {name!r}"
+            raise AttributeError(msg)
+        if name not in self._values:
+            self._values[name] = float(METRIC_FUNCTIONS[name](self._metrics))
+        return self._values[name]
+
+    def __dir__(self) -> list[str]:
+        """Include metric names in interactive completion."""
+        return sorted({*object.__dir__(self), *METRIC_NAMES})
+
+    def to_dict(self) -> dict[str, float]:
+        """Return every zero-argument metric as a mapping."""
+        values = self._values
+        for name in METRIC_NAMES:
+            if name not in values:
+                values[name] = float(METRIC_FUNCTIONS[name](self._metrics))
+        return {name: values[name] for name in METRIC_NAMES}
+
+
+def _pandas_module() -> ModuleType | None:
+    """Return pandas when the caller already imported it, without importing it."""
+    if "pandas" not in sys.modules:
+        return None
+    import pandas as pd  # noqa: PLC0415
+
+    return pd
+
+
+def _from_pandas_series(
+    data: Any,
+    dates: object | None,
+    name: str | None,
+    pd: ModuleType,
+) -> tuple[FloatArray, DateArray, str | None]:
+    """Convert a pandas Series with a timezone-naive DatetimeIndex."""
+    if dates is not None:
+        msg = "dates must not be supplied together with a pandas Series"
+        raise ValueError(msg)
+    index = data.index
+    if not isinstance(index, pd.DatetimeIndex):
+        msg = f"pandas input must have a DatetimeIndex, got {type(index).__name__}"
+        raise TypeError(msg)
+    if index.tz is not None:
+        msg = f"pandas input must have a timezone-naive DatetimeIndex, got {index.tz}"
+        raise ValueError(msg)
+    values = as_float64_1d(
+        data.to_numpy(dtype=np.float64, na_value=np.nan),
+        name="data",
+    )
+    dates_array = as_datetime64_ns(index.to_numpy(dtype="datetime64[ns]"), n_obs=values.size)
+    series_name = data.name if isinstance(data.name, str) else None
+    return values, dates_array, series_name if name is None else name
+
+
+def _coerce_input(
+    data: object,
+    dates: object | None,
+    name: str | None,
+) -> tuple[FloatArray, DateArray, str | None]:
+    """Normalize numpy or pandas input into values, dates, and an inferred name."""
+    pd = _pandas_module()
+    if pd is not None and isinstance(data, pd.Series):
+        return _from_pandas_series(data, dates, name, pd)
+    if pd is not None and isinstance(data, pd.DataFrame):
+        msg = "pandas DataFrame input is not supported; pass one column Series at a time"
+        raise TypeError(msg)
+    values = as_float64_1d(data, name="data")
+    if dates is None:
+        msg = "dates are required for numpy input"
+        raise ValueError(msg)
+    if pd is not None and isinstance(dates, pd.DatetimeIndex) and dates.tz is not None:
+        msg = f"dates must be timezone-naive, got {dates.tz}"
+        raise ValueError(msg)
+    dates_array = as_datetime64_ns(dates, n_obs=values.size)
+    return values, dates_array, name
+
+
+def metrics(
+    data: object,
+    *,
+    dates: object | None = None,
+    kind: str = "auto",
+    annualization: float = _DEFAULT_ANNUALIZATION,
+    rf: float | object = 0.0,
+    name: str | None = None,
+) -> Metrics:
+    """Validate a price or return series and return its metric object.
+
+    This is the only public construction path.  Numpy 1D input requires
+    explicit ``dates``; a pandas ``Series`` must carry a timezone-naive
+    ``DatetimeIndex``.
+    """
+    values, dates_array, inferred_name = _coerce_input(data, dates, name)
+    resolved = detect_kind(values) if kind == "auto" else as_kind(kind)
+    return Metrics._create(  # noqa: SLF001
+        values,
+        dates_array,
+        resolved,
+        annualization=annualization,
+        rf=rf,
+        name=inferred_name,
+    )
+
+
+def _metric_cache(name: str) -> Callable[[Callable[..., float]], Callable[..., float]]:
+    """Cache a zero-argument metric method on its series."""
+
+    def decorate(method: Callable[..., float]) -> Callable[..., float]:
+        @functools.wraps(method)
+        def wrapper(self: Metrics, *args: object, **kwargs: object) -> float:
+            if args or kwargs:
+                return method(self, *args, **kwargs)
+            cache = self._metric_values()
+            if name not in cache:
+                cache[name] = method(self)
+            return cache[name]
+
+        return wrapper
+
+    return decorate
+
+
+for _name in METRIC_NAMES:
+    setattr(Metrics, _name, _metric_cache(_name)(getattr(Metrics, _name)))

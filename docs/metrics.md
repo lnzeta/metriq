@@ -2,6 +2,8 @@
 
 Generated from `metriq.api.registry`; do not edit by hand.
 
+Scalar metrics are methods of the object returned by `metriq.metrics(...)`.
+
 ## Scalar metrics
 
 | Metric | Short-sample result |
@@ -72,7 +74,7 @@ Generated from `metriq.api.registry`; do not edit by hand.
 
 ## Benchmark metrics
 
-Available as top-level functions and through `prepared.compare(benchmark)`.
+Available through `metrics.compare(benchmark)`.
 
 - `active_premium`
 - `alpha`
@@ -88,6 +90,14 @@ Available as top-level functions and through `prepared.compare(benchmark)`.
 - `information_ratio`
 - `m_squared`
 - `r_squared`
+- `rolling_alpha`
+- `rolling_alpha_beta`
+- `rolling_beta`
+- `rolling_capture`
+- `rolling_correlation`
+- `rolling_down_capture`
+- `rolling_up_capture`
+- `rolling_up_down_capture`
 - `tracking_error`
 - `treynor_ratio`
 - `up_alpha_beta`
@@ -96,40 +106,35 @@ Available as top-level functions and through `prepared.compare(benchmark)`.
 
 ## Rolling metrics
 
-- `rolling_alpha`
-- `rolling_alpha_beta`
-- `rolling_beta`
 - `rolling_cagr`
-- `rolling_capture`
-- `rolling_correlation`
-- `rolling_down_capture`
 - `rolling_downside_risk`
 - `rolling_excess_sharpe`
 - `rolling_max_drawdown`
 - `rolling_sharpe`
 - `rolling_sortino`
-- `rolling_up_capture`
-- `rolling_up_down_capture`
 - `rolling_volatility`
 
 ## Drawdown metrics
 
-- `drawdown`
-- `max_drawdown`
 - `avg_drawdown`
-- `avg_drawdown_days`
-- `Drawdown`
-- `DrawdownDuration`
-- `DrawdownSummary`
-- `Drawdown.duration`
-- `Drawdown.avg_time_to_trough_days`
-- `Drawdown.avg_recovery_days`
-- `Drawdown.avg_underwater_days`
-- `Drawdown.max_recovery_days`
-- `Drawdown.longest_underwater_days`
+- `avg_length_days`
+- `avg_recovery_days`
+- `avg_time_to_trough_days`
+- `avg_underwater_days`
+- `details`
+- `duration`
+- `longest_length_days`
+- `longest_underwater_days`
+- `max_recovery_days`
+- `summary`
 
 ## Inference
 
 - `minimum_track_record_length`
-- `min_trl`
+- `sharpe_confidence_interval`
+- `deflated_sharpe_ratio`
+- `expected_max_sharpe_ratio`
+- `sharpe_difference_test`
 - `MinimumTrackRecordLength`
+- `SharpeConfidenceInterval`
+- `SharpeDifferenceTest`

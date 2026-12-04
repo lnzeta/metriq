@@ -194,7 +194,7 @@ def test_pandas_is_only_imported_lazily_by_prepare() -> None:
             assert _module_root(module) != "pandas", path
         nested = _module_imports(tree, top_level=False)
         if any(_module_root(module) == "pandas" for module in nested):
-            assert path.name == "prepare.py", path
+            assert path.name == "metrics.py", path
 
 
 def test_official_import_runtime_boundary() -> None:

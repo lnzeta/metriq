@@ -110,7 +110,7 @@ def _core_workload(market: MarketData) -> None:
 
 def _official_workload(market: MarketData) -> None:
     """Exercise the official prepare-and-metrics layer."""
-    prepared = mq.prepare(market.prices, dates=market.dates, kind="prices")
+    prepared = mq.metrics(market.prices, dates=market.dates, kind="prices")
     prepared.cagr()
     prepared.volatility()
     prepared.sharpe()

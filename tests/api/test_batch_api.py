@@ -49,7 +49,7 @@ def _assert_rows_match_prepared(
     """Compare every batch field with the matching prepared series metric."""
     result = mq.batch(matrix, dates, kind=kind, **batch_options)
     for row in range(matrix.shape[0]):
-        prepared = mq.prepare(
+        prepared = mq.metrics(
             matrix[row],
             dates=dates,
             kind=kind,
@@ -130,7 +130,7 @@ def test_batch_options_match_prepared() -> None:
         drawdown_baseline="explicit",
     )
     result = mq.batch(matrix, dates, kind="prices", annualize=False)
-    prepared = mq.prepare(matrix[0], dates=dates, kind="prices")
+    prepared = mq.metrics(matrix[0], dates=dates, kind="prices")
     assert result.volatility[0] == pytest.approx(prepared.volatility(annualize=False))
 
 

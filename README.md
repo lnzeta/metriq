@@ -37,9 +37,11 @@ pip install "metriq[fast]"
 
 ## API
 
-The API is the primary interface. Inputs are validated on entry;
-empty, all-NaN, non-monotonic, timezone-aware, and otherwise invalid samples
-raise instead of being filled silently.
+`metriq.metrics(...)` is the only construction path. Every statistic is a
+method on the returned object; the validated inputs are exposed separately
+through `metrics.inputs()`. Inputs are validated on entry: empty, all-NaN,
+non-monotonic, timezone-aware, and otherwise invalid samples raise instead of
+being filled silently.
 
 ```python
 import numpy as np
@@ -47,29 +49,38 @@ import numpy as np
 import metriq as mq
 
 dates = np.array(["2024-01-01", "2024-01-02", "2024-01-03"], dtype="datetime64[ns]")
-prepared = mq.prepare([100.0, 101.0, 99.0], dates=dates, kind="prices")
+metrics = mq.metrics([100.0, 101.0, 99.0], dates=dates, kind="prices")
 
-prepared.cagr()
-prepared.volatility()
-prepared.sharpe(rf=0.02)
-prepared.sortino()
-prepared.max_drawdown()
+metrics.cagr()
+metrics.volatility()
+metrics.sharpe(rf=0.02)
+metrics.sortino()
+metrics.max_drawdown()
 
-drawdown = prepared.drawdown()
+drawdown = metrics.drawdown()
 drawdown.series  # numpy drawdown series
 drawdown.episodes  # boundary arrays for every episode
-drawdown.details  # flat start/valley/end/length/depth records
+drawdown.details()  # flat start/valley/end/length/depth records
+drawdown.avg_drawdown()
+drawdown.duration()
 
-mq.cagr(prepared)  # pure functions are canonical
-mq.metrics(prepared).sharpe  # lazy metrics namespace
-prepared.metrics(names=["cagr", "volatility", "sharpe"])
+metrics.compute()  # lazy MetricsResult
+metrics.compute().sharpe  # computed on first access
+metrics.compute(eager=True).to_dict()
+
+inputs = metrics.inputs()
+inputs.prices()
+inputs.returns()
+inputs.excess_returns(rf=0.02)
+inputs.dates()
+inputs.kind()
 
 mq.batch(np.array([[100.0, 101.0, 99.0], [100.0, 100.0, 100.0]]), dates)
 ```
 
 Numpy input requires explicit `dates` (`datetime64[ns]` or integer epoch
 days). A pandas `Series` with a timezone-naive `DatetimeIndex` is accepted at
-the boundary; pandas is used only when the caller has already imported it.
+the factory; pandas is used only when the caller has already imported it.
 `mq.batch` returns a `BatchMetrics` dataclass containing numpy arrays for an
 `(n_series, n_obs)` matrix (plus `annualization` and `kind`) instead of
 per-series pandas objects.
@@ -77,89 +88,86 @@ per-series pandas objects.
 Extended metrics:
 
 ```python
-mq.downside_risk(prepared)
-mq.stability(prepared)
-mq.evar(prepared, beta=0.95)
-mq.edar(prepared, beta=0.95)
-mq.dar(prepared, beta=0.95)
-mq.cdar(prepared, beta=0.95)
-mq.gini(prepared)
-mq.mad(prepared)
-mq.entropic_risk(prepared)
-mq.first_lower_partial_moment(prepared)
-mq.fourth_lower_partial_moment(prepared)
+metrics.downside_risk()
+metrics.stability()
+metrics.evar(beta=0.95)
+metrics.edar(beta=0.95)
+metrics.dar(beta=0.95)
+metrics.cdar(beta=0.95)
+metrics.gini()
+metrics.mad()
+metrics.entropic_risk()
+metrics.first_lower_partial_moment()
+metrics.fourth_lower_partial_moment()
 
 # `benchmark_returns`, `trial_sharpe_ratios`, and `other` below are assumed to
 # be prepared/aligned inputs; use longer samples for rolling metrics.
-benchmark = mq.prepare(benchmark_returns, dates=dates, kind="returns")
-mq.capture(prepared, benchmark)
-mq.up_capture(prepared, benchmark)
-mq.down_capture(prepared, benchmark)
-mq.up_down_capture(prepared, benchmark)
-mq.batting_average(prepared, benchmark)
-mq.information_ratio(prepared, benchmark)
-mq.annualized_information_ratio(prepared, benchmark)
-mq.alpha_beta(prepared, benchmark)
-mq.alpha(prepared, benchmark)
-mq.beta(prepared, benchmark)
-mq.correlation(prepared, benchmark)
-mq.r_squared(prepared, benchmark)
-mq.treynor_ratio(prepared, benchmark)
-mq.up_alpha_beta(prepared, benchmark)
-mq.down_alpha_beta(prepared, benchmark)
-mq.beta_fragility_heuristic(prepared, benchmark)
+benchmark = mq.metrics(benchmark_returns, dates=dates, kind="returns")
+comparison = metrics.compare(benchmark)
+comparison.capture()
+comparison.up_capture()
+comparison.down_capture()
+comparison.up_down_capture()
+comparison.batting_average()
+comparison.information_ratio()
+comparison.annualized_information_ratio()
+comparison.alpha_beta()
+comparison.alpha()
+comparison.beta()
+comparison.correlation()
+comparison.r_squared()
+comparison.treynor_ratio()
+comparison.up_alpha_beta()
+comparison.down_alpha_beta()
+comparison.beta_fragility_heuristic()
+comparison.tracking_error()
+comparison.active_premium()
+comparison.m_squared()
+comparison.m_squared(excess=True)
+comparison.m_squared(sortino=True)
+comparison.m_squared(return_basis="mean")
 
-benchmark_metrics = prepared.compare(benchmark)
-benchmark_metrics.alpha
-benchmark_metrics.annualized_information_ratio
+metrics.rolling_sharpe(60)
+metrics.rolling_sortino(60)
+metrics.rolling_volatility(60)
+metrics.rolling_downside_risk(60)
+metrics.rolling_max_drawdown(60)
+metrics.rolling_cagr(60)
+comparison.rolling_beta(60)
+comparison.rolling_alpha(60)
+comparison.rolling_alpha_beta(60)
+comparison.rolling_capture(60)
+comparison.rolling_up_capture(60)
+comparison.rolling_down_capture(60)
+comparison.rolling_up_down_capture(60)
+comparison.rolling_correlation(60)
 
-mq.tracking_error(prepared, benchmark)
-mq.active_premium(prepared, benchmark)
-mq.m_squared(prepared, benchmark)
-mq.m_squared(prepared, benchmark, excess=True)
-mq.m_squared(prepared, benchmark, sortino=True)
-mq.m_squared(prepared, benchmark, return_basis="mean")
-
-drawdown = prepared.drawdown()
-drawdown.summary
-drawdown.avg_drawdown
-drawdown.avg_length_days
-mq.avg_drawdown(prepared)
-mq.avg_drawdown_days(prepared)
-drawdown.duration
-drawdown.avg_time_to_trough_days
-drawdown.avg_recovery_days
-drawdown.avg_underwater_days
-drawdown.max_recovery_days
-drawdown.longest_underwater_days
-
-mq.rolling_sharpe(prepared, 60)
-mq.rolling_sortino(prepared, 60)
-mq.rolling_volatility(prepared, 60)
-mq.rolling_downside_risk(prepared, 60)
-mq.rolling_max_drawdown(prepared, 60)
-mq.rolling_cagr(prepared, 60)
-mq.rolling_beta(prepared, benchmark, 60)
-mq.rolling_alpha(prepared, benchmark, 60)
-mq.rolling_alpha_beta(prepared, benchmark, 60)
-mq.rolling_capture(prepared, benchmark, 60)
-mq.rolling_up_capture(prepared, benchmark, 60)
-mq.rolling_down_capture(prepared, benchmark, 60)
-mq.rolling_up_down_capture(prepared, benchmark, 60)
-mq.rolling_excess_sharpe(prepared, benchmark, 60)
-mq.rolling_correlation(prepared, benchmark, 60)
-
-mq.probabilistic_sharpe_ratio(prepared)
-mq.deflated_sharpe_ratio(prepared, trial_sharpe_ratios)
-mq.expected_max_sharpe_ratio(20, 0.05)
-mq.sharpe_confidence_interval(prepared, method="hac")
-mq.sharpe_difference_test(prepared, other)
-mq.minimum_track_record_length(prepared)
-mq.min_trl(prepared)
+metrics.probabilistic_sharpe_ratio()
+metrics.deflated_sharpe_ratio(trial_sharpe_ratios)
+mq.Metrics.expected_max_sharpe_ratio(20, 0.05)
+metrics.sharpe_confidence_interval(method="hac")
+metrics.sharpe_difference_test(other)
+metrics.minimum_track_record_length()
 ```
 
 `sample_weight` is available on the weighted risk primitives (`evar`, `edar`,
 `dar`, `cdar`, `mad`, `entropic_risk`, and the lower partial moments).
+
+### Migrating from 0.4
+
+| 0.4 | 0.5 |
+|---|---|
+| `mq.prepare(x, dates, kind=...)` | `mq.metrics(x, dates=dates, kind=...)` |
+| `prepared.prices` / `.returns` | `metrics.inputs().prices()` / `.returns()` |
+| `prepared.dates` / `.kind` / `.rf` | the same accessors on `metrics.inputs()` |
+| `prepared.metrics()` | `metrics.compute()` or `metrics.compute(eager=True)` |
+| `mq.sharpe(prepared)` | `metrics.sharpe()` |
+| `mq.metrics(prepared).sharpe` | `metrics.compute().sharpe` |
+| `mq.alpha(prepared, benchmark)` | `metrics.compare(benchmark).alpha()` |
+| `prepared.drawdown().avg_drawdown` | `metrics.drawdown().avg_drawdown()` |
+| `mq.rolling_sharpe(prepared, 60)` | `metrics.rolling_sharpe(60)` |
+| `mq.to_excess_returns(prepared)` | `metrics.inputs().excess_returns()` |
+| `mq.batch(...)` | unchanged |
 
 ## Adapters
 

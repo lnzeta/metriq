@@ -31,12 +31,12 @@ def _case(name: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     return dates, returns, benchmark
 
 
-def _prepared(name: str) -> tuple[mq.Prepared, mq.Prepared]:
+def _prepared(name: str) -> tuple[mq.Metrics, mq.Metrics]:
     """Return prepared strategy and benchmark series for one case."""
     dates, returns, benchmark = _case(name)
     return (
-        mq.prepare(returns, dates=dates, kind="returns"),
-        mq.prepare(benchmark, dates=dates, kind="returns"),
+        mq.metrics(returns, dates=dates, kind="returns"),
+        mq.metrics(benchmark, dates=dates, kind="returns"),
     )
 
 
@@ -46,30 +46,29 @@ def test_performanceanalytics_benchmark_fixtures(name: str) -> None:
     expected = _load("p0_performanceanalytics.json")["cases"][name]
     prepared, benchmark = _prepared(name)
 
-    assert mq.tracking_error(prepared, benchmark) == pytest.approx(
+    assert prepared.compare(benchmark).tracking_error() == pytest.approx(
         expected["tracking_error"], rel=1e-10, abs=1e-12
     )
-    assert mq.active_premium(prepared, benchmark, basis="arithmetic") == pytest.approx(
+    assert prepared.compare(benchmark).active_premium(basis="arithmetic") == pytest.approx(
         expected["active_premium_arithmetic"], rel=1e-10, abs=1e-12
     )
-    assert mq.m_squared(prepared, benchmark) == pytest.approx(
+    assert prepared.compare(benchmark).m_squared() == pytest.approx(
         expected["m_squared_cagr_population"], rel=1e-10, abs=1e-12
     )
-    assert mq.m_squared(prepared, benchmark, excess=True) == pytest.approx(
+    assert prepared.compare(benchmark).m_squared(excess=True) == pytest.approx(
         expected["m_squared_excess_geometric"], rel=1e-10, abs=1e-12
     )
-    assert mq.m_squared(prepared, benchmark, excess=True, basis="arithmetic") == pytest.approx(
+    assert prepared.compare(benchmark).m_squared(excess=True, basis="arithmetic") == pytest.approx(
         expected["m_squared_excess_arithmetic"], rel=1e-10, abs=1e-12
     )
-    assert mq.m_squared(prepared, benchmark, sortino=True) == pytest.approx(
+    assert prepared.compare(benchmark).m_squared(sortino=True) == pytest.approx(
         expected["m_squared_sortino_cagr"], rel=1e-10, abs=1e-12
     )
-    assert mq.m_squared(prepared, benchmark, sortino=True, rf=0.05) == pytest.approx(
+    assert prepared.compare(benchmark).m_squared(sortino=True, rf=0.05) == pytest.approx(
         expected["m_squared_sortino_rf"], rel=1e-10, abs=1e-12
     )
 
-    trl = mq.minimum_track_record_length(
-        prepared,
+    trl = prepared.minimum_track_record_length(
         include_skewness=False,
         include_kurtosis=False,
     )
@@ -86,9 +85,7 @@ def test_finance_toolkit_m2_fixture(name: str) -> None:
     """Compare mean-return sample-variance M2 with Finance Toolkit."""
     expected = _load("p0_finance_toolkit.json")["cases"][name]
     prepared, benchmark = _prepared(name)
-    assert mq.m_squared(
-        prepared,
-        benchmark,
+    assert prepared.compare(benchmark).m_squared(
         return_basis="mean",
     ) == pytest.approx(expected["m_squared_mean_population"], rel=1e-10, abs=1e-12)
 
@@ -98,7 +95,7 @@ def test_vectorbt_current_drawdown_fixture(name: str) -> None:
     """Compare current drawdown state with vectorbt."""
     expected = _load("p0_vectorbt.json")["cases"][name]
     prepared, _ = _prepared(name)
-    duration = prepared.drawdown().duration
+    duration = prepared.drawdown().duration()
     assert duration is not None
     assert abs(duration.depth) == pytest.approx(expected["active_drawdown"], rel=1e-10, abs=1e-12)
     assert duration.duration_days == pytest.approx(
@@ -115,16 +112,16 @@ def test_finance_toolkit_drawdown_aggregates(name: str) -> None:
     expected = _load("p0_finance_toolkit_drawdown.json")["cases"][name]
     prepared, _ = _prepared(name)
     drawdown = prepared.drawdown()
-    assert drawdown.avg_time_to_trough_days == pytest.approx(
+    assert drawdown.avg_time_to_trough_days() == pytest.approx(
         expected["Average To Trough"], rel=1e-10, abs=1e-12
     )
     if expected["Average To Recovery"] is None:
-        assert np.isnan(drawdown.avg_recovery_days)
-        assert np.isnan(drawdown.avg_underwater_days)
+        assert np.isnan(drawdown.avg_recovery_days())
+        assert np.isnan(drawdown.avg_underwater_days())
     else:
-        assert drawdown.avg_recovery_days == pytest.approx(
+        assert drawdown.avg_recovery_days() == pytest.approx(
             expected["Average To Recovery"], rel=1e-10, abs=1e-12
         )
-        assert drawdown.avg_underwater_days == pytest.approx(
+        assert drawdown.avg_underwater_days() == pytest.approx(
             expected["Average Length (Days)"], rel=1e-10, abs=1e-12
         )

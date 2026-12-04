@@ -18,12 +18,12 @@ def _scalar_table() -> list[str]:
     return lines
 
 
-def _property_names(cls: type) -> list[str]:
-    """Return public property names declared on a class."""
+def _method_names(cls: type, prefix: str = "") -> list[str]:
+    """Return public method names declared on a class."""
     return sorted(
         name
         for name, value in inspect.getmembers(cls)
-        if isinstance(value, property) and not name.startswith("_")
+        if inspect.isfunction(value) and not name.startswith("_") and name.startswith(prefix)
     )
 
 
@@ -34,46 +34,41 @@ def main() -> None:
         "",
         "Generated from `metriq.api.registry`; do not edit by hand.",
         "",
+        "Scalar metrics are methods of the object returned by `metriq.metrics(...)`.",
+        "",
         "## Scalar metrics",
         "",
         *_scalar_table(),
         "",
         "## Benchmark metrics",
         "",
-        "Available as top-level functions and through `prepared.compare(benchmark)`.",
+        "Available through `metrics.compare(benchmark)`.",
         "",
-        *[f"- `{name}`" for name in _property_names(mq.BenchmarkMetrics)],
+        *[f"- `{name}`" for name in _method_names(mq.BenchmarkMetrics)],
         "",
         "## Rolling metrics",
         "",
-        *[f"- `{name}`" for name in sorted(n for n in mq.__all__ if n.startswith("rolling_"))],
+        *[f"- `{name}`" for name in _method_names(mq.Metrics, "rolling_")],
         "",
         "## Drawdown metrics",
+        "",
+        *[f"- `{name}`" for name in _method_names(mq.Drawdown)],
+        "",
+        "## Inference",
         "",
         *[
             f"- `{name}`"
             for name in (
-                "drawdown",
-                "max_drawdown",
-                "avg_drawdown",
-                "avg_drawdown_days",
-                "Drawdown",
-                "DrawdownDuration",
-                "DrawdownSummary",
-                "Drawdown.duration",
-                "Drawdown.avg_time_to_trough_days",
-                "Drawdown.avg_recovery_days",
-                "Drawdown.avg_underwater_days",
-                "Drawdown.max_recovery_days",
-                "Drawdown.longest_underwater_days",
+                "minimum_track_record_length",
+                "sharpe_confidence_interval",
+                "deflated_sharpe_ratio",
+                "expected_max_sharpe_ratio",
+                "sharpe_difference_test",
+                "MinimumTrackRecordLength",
+                "SharpeConfidenceInterval",
+                "SharpeDifferenceTest",
             )
         ],
-        "",
-        "## Inference",
-        "",
-        "- `minimum_track_record_length`",
-        "- `min_trl`",
-        "- `MinimumTrackRecordLength`",
         "",
     ]
     _OUTPUT.parent.mkdir(parents=True, exist_ok=True)

@@ -2,7 +2,7 @@
 
 The registry is the single source of truth for the lazy metrics namespace and
 the per-metric test matrix.  Every entry is a unary callable that accepts a
-:class:`~metriq.api.prepared.Prepared` instance.
+:class:`~metriq.api.prepared.Metrics` instance.
 """
 
 from __future__ import annotations
@@ -14,9 +14,9 @@ from typing import TYPE_CHECKING, Literal
 from metriq.api import functions
 
 if TYPE_CHECKING:
-    from metriq.api.prepared import Prepared
+    from metriq.api.metrics import Metrics
 
-type MetricFunction = Callable[["Prepared"], float]
+type MetricFunction = Callable[["Metrics"], float]
 type ShortSampleResult = Literal["finite", "nan"]
 
 

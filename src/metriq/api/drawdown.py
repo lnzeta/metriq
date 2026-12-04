@@ -25,7 +25,6 @@ class DrawdownDetail:
     depth: float
     clean_depth: float | None = None
 
-    @property
     def length(self) -> int:
         """Alias for :attr:`length_days`."""
         return self.length_days
@@ -72,28 +71,23 @@ class Drawdown:
         """Return the number of drawdown episodes."""
         return len(self.episodes)
 
-    @property
     def summary(self) -> DrawdownSummary | None:
         """Return aggregate episode statistics, or None when there are none."""
         return core_drawdown.drawdown_summary(self.episodes)
 
-    @property
     def avg_drawdown(self) -> float:
         """Return the mean episode depth."""
         return core_drawdown.avg_drawdown(self.episodes)
 
-    @property
     def avg_length_days(self) -> float:
         """Return the mean episode length in calendar days."""
         return core_drawdown.avg_drawdown_days(self.episodes)
 
-    @property
     def longest_length_days(self) -> float:
         """Return the longest episode length in calendar days."""
         length = self.episodes.length
         return float(length.max()) if length.size else float("nan")
 
-    @property
     def duration(self) -> DrawdownDuration | None:
         """Return the current open drawdown, or None at a high-water mark."""
         series = self.series
@@ -147,7 +141,6 @@ class Drawdown:
         peaks = np.maximum(starts - 1, 0)
         return self.dates[peaks]
 
-    @property
     def avg_time_to_trough_days(self) -> float:
         """Return the mean peak-to-trough duration in calendar days."""
         episodes = self.episodes
@@ -159,7 +152,6 @@ class Drawdown:
         ).astype(np.int64)
         return float(days.mean())
 
-    @property
     def avg_recovery_days(self) -> float:
         """Return the mean trough-to-recovery duration in calendar days."""
         episodes = self.episodes
@@ -172,7 +164,6 @@ class Drawdown:
         ).astype(np.int64)
         return float(days.mean())
 
-    @property
     def avg_underwater_days(self) -> float:
         """Return the mean peak-to-recovery duration in calendar days."""
         recovered = self._recovered_mask()
@@ -184,7 +175,6 @@ class Drawdown:
         ).astype(np.int64)
         return float(days.mean())
 
-    @property
     def max_recovery_days(self) -> float:
         """Return the longest trough-to-recovery duration in calendar days."""
         episodes = self.episodes
@@ -197,7 +187,6 @@ class Drawdown:
         ).astype(np.int64)
         return float(days.max())
 
-    @property
     def longest_underwater_days(self) -> float:
         """Return the longest peak-to-end duration in calendar days."""
         episodes = self.episodes
@@ -209,7 +198,6 @@ class Drawdown:
         ).astype(np.int64)
         return float(days.max())
 
-    @property
     def details(self) -> tuple[DrawdownDetail, ...]:
         """Return one flat record per episode in episode order."""
         episodes = self.episodes
