@@ -29,6 +29,7 @@ jobs:
         with:
           version: "0.13.10"
           enable-cache: true
+          cache-suffix: publish-verify
       - name: Install Python
         run: uv python install 3.12
       - name: Verify tag is on main
@@ -50,6 +51,7 @@ jobs:
         with:
           version: "0.13.10"
           enable-cache: true
+          cache-suffix: publish-build
       - name: Install Python
         run: uv python install 3.12
       - name: Build distributions

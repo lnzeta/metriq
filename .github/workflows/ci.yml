@@ -22,6 +22,7 @@ jobs:
         with:
           version: "0.13.10"
           enable-cache: true
+          cache-suffix: ci-lint
       - name: Install Python
         run: uv python install 3.12
       - name: Sync dependencies
@@ -42,6 +43,7 @@ jobs:
         with:
           version: "0.13.10"
           enable-cache: true
+          cache-suffix: ci-test-${{ matrix.python-version }}
       - name: Install Python
         run: uv python install ${{ matrix.python-version }}
       - name: Sync dependencies
@@ -60,6 +62,7 @@ jobs:
         with:
           version: "0.13.10"
           enable-cache: true
+          cache-suffix: ci-coverage
       - name: Install Python
         run: uv python install 3.12
       - name: Sync dependencies
@@ -80,6 +83,7 @@ jobs:
         with:
           version: "0.13.10"
           enable-cache: true
+          cache-suffix: ci-build
       - name: Install Python
         run: uv python install 3.12
       - name: Build distributions
@@ -97,8 +101,8 @@ jobs:
           import metriq as mq
 
           dates = np.array(["2024-01-01", "2024-01-02", "2024-01-03"], dtype="datetime64[ns]")
-          prepared = mq.prepare([100.0, 101.0, 99.0], dates=dates, kind="prices")
-          assert prepared.cagr() < 0
+          metrics = mq.metrics([100.0, 101.0, 99.0], dates=dates, kind="prices")
+          assert metrics.cagr() < 0
           print(mq.__version__)
           PY
       - name: Upload distributions

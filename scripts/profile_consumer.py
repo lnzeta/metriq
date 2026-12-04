@@ -62,8 +62,8 @@ class Workload:
     benchmark: np.ndarray
     dates: np.ndarray
     panel: np.ndarray
-    prepared: mq.Prepared
-    other: mq.Prepared
+    prepared: mq.Metrics
+    other: mq.Metrics
     drawdown: mq.Drawdown
     comparison: mq.BenchmarkMetrics
 
@@ -87,22 +87,25 @@ class Workload:
 
 def _scenario_prepare(workload: Workload) -> object:
     """Prepare a validated series from raw returns."""
-    return mq.prepare(workload.returns, dates=workload.dates, kind="returns")
+    return mq.metrics(workload.returns, dates=workload.dates, kind="returns")
 
 
 def _scenario_metrics_all(workload: Workload) -> object:
     """Compute every scalar metric."""
-    return workload.prepared.metrics()
+    return workload.prepared.compute(eager=True)
 
 
 def _scenario_metrics_selected(workload: Workload) -> object:
     """Compute a hand-picked metric subset."""
-    return workload.prepared.metrics(names=["cagr", "volatility", "sharpe", "sortino"])
+    return {
+        name: getattr(workload.prepared, name)()
+        for name in ("cagr", "volatility", "sharpe", "sortino")
+    }
 
 
 def _scenario_metrics_namespace(workload: Workload) -> object:
     """Read one metric through the lazy metrics namespace."""
-    return mq.metrics(workload.prepared).sharpe
+    return workload.prepared.compute().sharpe
 
 
 def _scenario_drawdown(workload: Workload) -> object:
@@ -112,16 +115,16 @@ def _scenario_drawdown(workload: Workload) -> object:
 
 def _scenario_drawdown_details(workload: Workload) -> object:
     """Read per-episode drawdown records."""
-    return workload.drawdown.details
+    return workload.drawdown.details()
 
 
 def _scenario_drawdown_aggregates(workload: Workload) -> object:
     """Read aggregate drawdown statistics."""
     drawdown = workload.drawdown
     return (
-        drawdown.avg_drawdown,
-        drawdown.avg_length_days,
-        drawdown.longest_length_days,
+        drawdown.avg_drawdown(),
+        drawdown.avg_length_days(),
+        drawdown.longest_length_days(),
     )
 
 
@@ -132,17 +135,17 @@ def _scenario_compare(workload: Workload) -> object:
 
 def _scenario_m_squared(workload: Workload) -> object:
     """Read M-squared from an existing comparison."""
-    return workload.comparison.m_squared
+    return workload.comparison.m_squared()
 
 
 def _scenario_minimum_track_record_length(workload: Workload) -> object:
     """Compute the minimum track record length."""
-    return mq.minimum_track_record_length(workload.prepared)
+    return workload.prepared.minimum_track_record_length()
 
 
 def _scenario_rolling_sharpe(workload: Workload) -> object:
     """Compute a 63-period rolling Sharpe ratio."""
-    return mq.rolling_sharpe(workload.prepared, 63)
+    return workload.prepared.rolling_sharpe(63)
 
 
 def _scenario_batch(workload: Workload) -> object:
@@ -157,8 +160,8 @@ def _build_workload(n_obs: int, n_series: int, seed: int) -> Workload:
     benchmark = rng.normal(0.0002, 0.008, n_obs)
     dates = np.arange(n_obs).astype("datetime64[D]").astype("datetime64[ns]")
     panel = rng.normal(0.0004, 0.009, (n_series, n_obs))
-    prepared = mq.prepare(returns, dates=dates, kind="returns")
-    other = mq.prepare(benchmark, dates=dates, kind="returns")
+    prepared = mq.metrics(returns, dates=dates, kind="returns")
+    other = mq.metrics(benchmark, dates=dates, kind="returns")
     return Workload(
         returns=returns,
         benchmark=benchmark,
