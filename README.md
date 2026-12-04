@@ -162,6 +162,8 @@ metrics.minimum_track_record_length()
 
 Optional adapters expose compatible numeric surfaces for existing
 performance-statistics code. The core and API do not depend on them.
+Import each adapter as a module, using the upstream library's conventional
+alias.
 
 ### ffn adapter (target 1.4.1)
 
@@ -175,14 +177,14 @@ rejects non-positive prices when `kind="prices"`; with the default
 ```python
 import pandas as pd
 
-from metriq.adapters import ffn as ffn_compat
+from metriq.adapters import ffn
 
 prices = pd.Series(
     [100.0, 101.0, 99.0, 103.0],
     index=pd.date_range("2024-01-01", periods=4),
     name="NAV",
 )
-stats = ffn_compat.calc_perf_stats(prices)
+stats = ffn.calc_perf_stats(prices)
 
 stats.stats  # 46 statistics
 stats.return_table
@@ -200,7 +202,7 @@ The adapter mirrors the numeric empyrical surface for returns-level functions.
 import numpy as np
 import pandas as pd
 
-from metriq.adapters import empyrical as ep_compat
+from metriq.adapters import empyrical as ep
 
 returns = pd.Series(
     [0.01, -0.02, 0.03, -0.01],
@@ -208,14 +210,14 @@ returns = pd.Series(
 )
 benchmark = returns * 0.5
 
-ep_compat.annual_return(returns)
-ep_compat.sharpe_ratio(returns, risk_free=0.0001)
-ep_compat.downside_risk(returns)
-ep_compat.capture(returns, benchmark)
-ep_compat.alpha_beta(returns, benchmark)
-ep_compat.roll_sharpe_ratio(returns, 2)
-ep_compat.gpd_risk_estimates(returns)
-ep_compat.batting_average(returns, benchmark)
+ep.annual_return(returns)
+ep.sharpe_ratio(returns, risk_free=0.0001)
+ep.downside_risk(returns)
+ep.capture(returns, benchmark)
+ep.alpha_beta(returns, benchmark)
+ep.roll_sharpe_ratio(returns, 2)
+ep.gpd_risk_estimates(returns)
+ep.batting_average(returns, benchmark)
 ```
 
 ### quantstats adapter (target 0.0.86)
@@ -255,13 +257,13 @@ ratios, Monte Carlo functions, `greeks`, `compare`, `monthly_returns`,
 Only the numeric `timeseries` surface is provided.
 
 ```python
-from metriq.adapters import pyfolio as pf_compat
+from metriq.adapters import pyfolio as pf
 
-pf_compat.timeseries.perf_stats(returns)
-pf_compat.timeseries.perf_stats(returns, factor_returns=benchmark)
-pf_compat.timeseries.rolling_beta(returns, benchmark, 60)
-pf_compat.timeseries.gen_drawdown_table(returns)
-pf_compat.timeseries.perf_stats_bootstrap(returns)
+pf.timeseries.perf_stats(returns)
+pf.timeseries.perf_stats(returns, factor_returns=benchmark)
+pf.timeseries.rolling_beta(returns, benchmark, 60)
+pf.timeseries.gen_drawdown_table(returns)
+pf.timeseries.perf_stats_bootstrap(returns)
 ```
 
 ## Scope
