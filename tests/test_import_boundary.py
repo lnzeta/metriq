@@ -45,7 +45,7 @@ series = pd.Series(
 prepared = mq.metrics(series)
 assert prepared.name == "NAV"
 assert prepared.kind == "prices"
-assert np.isnan(prepared.inputs().returns()[0])
+assert np.isnan(prepared.returns()[0])
 assert np.isfinite(prepared.cagr())
 print(prepared.volatility())
 """

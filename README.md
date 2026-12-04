@@ -38,8 +38,8 @@ pip install "metriq[fast]"
 ## API
 
 `metriq.metrics(...)` is the only construction path. Every statistic is a
-method on the returned object; the validated inputs are exposed separately
-through `metrics.inputs()`. Inputs are validated on entry: empty, all-NaN,
+method on the returned object; validated inputs are read-only attributes and
+derived series are methods. Inputs are validated on entry: empty, all-NaN,
 non-monotonic, timezone-aware, and otherwise invalid samples raise instead of
 being filled silently.
 
@@ -68,12 +68,17 @@ metrics.compute()  # lazy MetricsResult
 metrics.compute().sharpe  # computed on first access
 metrics.compute(eager=True).to_dict()
 
-inputs = metrics.inputs()
-inputs.prices()
-inputs.returns()
-inputs.excess_returns(rf=0.02)
-inputs.dates()
-inputs.kind()
+metrics.values  # validated numeric array (read-only)
+metrics.dates  # validated datetime64[ns] array
+metrics.kind  # resolved "prices" or "returns"
+metrics.rf
+metrics.annualization
+metrics.name
+metrics.n_obs
+
+metrics.prices()  # calculated canonical price path
+metrics.returns()  # calculated per-period returns
+metrics.excess_returns(rf=0.02)
 
 mq.batch(np.array([[100.0, 101.0, 99.0], [100.0, 100.0, 100.0]]), dates)
 ```
@@ -158,15 +163,15 @@ metrics.minimum_track_record_length()
 | 0.4 | 0.5 |
 |---|---|
 | `mq.prepare(x, dates, kind=...)` | `mq.metrics(x, dates=dates, kind=...)` |
-| `prepared.prices` / `.returns` | `metrics.inputs().prices()` / `.returns()` |
-| `prepared.dates` / `.kind` / `.rf` | the same accessors on `metrics.inputs()` |
+| `prepared.prices` / `.returns` | `metrics.prices()` / `.returns()` |
+| `prepared.dates` / `.kind` / `.rf` | `metrics.dates` / `.kind` / `.rf` |
 | `prepared.metrics()` | `metrics.compute()` or `metrics.compute(eager=True)` |
 | `mq.sharpe(prepared)` | `metrics.sharpe()` |
 | `mq.metrics(prepared).sharpe` | `metrics.compute().sharpe` |
 | `mq.alpha(prepared, benchmark)` | `metrics.compare(benchmark).alpha()` |
 | `prepared.drawdown().avg_drawdown` | `metrics.drawdown().avg_drawdown()` |
 | `mq.rolling_sharpe(prepared, 60)` | `metrics.rolling_sharpe(60)` |
-| `mq.to_excess_returns(prepared)` | `metrics.inputs().excess_returns()` |
+| `mq.to_excess_returns(prepared)` | `metrics.excess_returns()` |
 | `mq.batch(...)` | unchanged |
 
 ## Adapters

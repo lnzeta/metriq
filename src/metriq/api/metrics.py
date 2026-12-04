@@ -182,21 +182,44 @@ class Metrics:
         """Return the number of observations."""
         return self.n_obs
 
-    def inputs(self) -> Inputs:
-        """Return the validated input data behind these metrics."""
-        cached = self._cache.get("inputs")
-        if cached is None:
-            cached = Inputs(
-                self._prices,
-                self._returns,
-                self.dates,
-                self.kind,
-                self.annualization,
-                self.rf,
-                self.name,
-            )
-            self._cache["inputs"] = cached
-        return cast("Inputs", cached)
+    def prices(self) -> FloatArray:
+        """Return the canonical price path."""
+        return self._prices
+
+    def returns(self) -> FloatArray:
+        """Return per-period simple returns; the first value is NaN for prices."""
+        return self._returns
+
+    def excess_returns(
+        self,
+        rf: float | object | None = None,
+        *,
+        drop_first: bool = False,
+    ) -> FloatArray:
+        """Return returns minus the risk-free rate."""
+        value = self.rf if rf is None else rf
+        if np.isscalar(value):
+            rate = float(np.asarray(value, dtype=np.float64).item())
+            key = f"_excess:{drop_first}:{rate}"
+        elif value is self.rf:
+            rate = value
+            key = f"_excess:rf:{drop_first}"
+        else:
+            rate = value
+            key = ""
+        if key:
+            cached = self._cache.get(key)
+            if cached is not None:
+                return cast("FloatArray", cached)
+        result = core_returns.excess_returns(
+            self._returns,
+            rate,
+            annualization=self.annualization,
+            drop_first=drop_first,
+        )
+        if key:
+            self._cache[key] = result
+        return result
 
     def compute(self, *, eager: bool = False) -> MetricsResult:
         """Return a lazy (default) or eagerly populated metric result."""
@@ -894,75 +917,6 @@ class Metrics:
     def _metric_values(self) -> dict[str, float]:
         """Return the scalar metric values memoized on this series."""
         return cast("dict[str, float]", self._cache.setdefault("metrics", {}))
-
-
-@dataclass(frozen=True, slots=True)
-class Inputs:
-    """Validated inputs behind a :class:`Metrics` instance."""
-
-    _prices: FloatArray
-    _returns: FloatArray
-    _dates: DateArray
-    _kind: Kind
-    _annualization: float
-    _rf: RfValue
-    _name: str | None
-    _cache: dict[str, FloatArray] = field(
-        default_factory=dict, init=False, repr=False, compare=False
-    )
-
-    def prices(self) -> FloatArray:
-        """Return price levels derived from the input."""
-        return self._prices
-
-    def returns(self) -> FloatArray:
-        """Return per-period simple returns."""
-        return self._returns
-
-    def excess_returns(
-        self, rf: float | object | None = None, *, drop_first: bool = False
-    ) -> FloatArray:
-        """Return returns minus the risk-free rate."""
-        value = self._rf if rf is None else rf
-        key = f"excess:{drop_first}:{value if np.isscalar(value) else 'array'}"
-        if key not in self._cache:
-            array = np.asarray(value, dtype=np.float64)
-            rate: float | object = float(array.item()) if array.ndim == 0 else value
-            self._cache[key] = core_returns.excess_returns(
-                self._returns,
-                rate,
-                annualization=self._annualization,
-                drop_first=drop_first,
-            )
-        return self._cache[key]
-
-    def dates(self) -> DateArray:
-        """Return the validated dates."""
-        return self._dates
-
-    def kind(self) -> Kind:
-        """Return ``"prices"`` or ``"returns"``."""
-        return self._kind
-
-    def annualization(self) -> float:
-        """Return periods per year."""
-        return self._annualization
-
-    def rf(self) -> RfValue:
-        """Return the risk-free rate input."""
-        return self._rf
-
-    def name(self) -> str | None:
-        """Return the optional series label."""
-        return self._name
-
-    def n_obs(self) -> int:
-        """Return the number of observations."""
-        return int(self._prices.size)
-
-    def __len__(self) -> int:
-        """Return the number of observations."""
-        return int(self._prices.size)
 
 
 class MetricsResult:

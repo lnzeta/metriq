@@ -1,6 +1,6 @@
 [project]
 name = "metriq"
-version = "0.5.0"
+version = "0.6.0"
 description = "Fast, numpy-first financial performance statistics with strict validation and optional compatibility adapters."
 readme = "README.md"
 license = "AGPL-3.0-only"

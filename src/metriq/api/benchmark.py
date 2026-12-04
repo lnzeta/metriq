@@ -43,9 +43,9 @@ class BenchmarkMetrics:
     def __post_init__(self) -> None:
         """Align the strategy and benchmark on common dates once."""
         aligned = core_periods.align_benchmark_returns(
-            self.prepared.inputs().returns(),
+            self.prepared.returns(),
             self.prepared.dates,
-            self.benchmark.inputs().returns(),
+            self.benchmark.returns(),
             self.benchmark.dates,
         )
         benchmark_values = aligned.benchmark

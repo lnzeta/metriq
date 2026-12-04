@@ -10,7 +10,7 @@ from __future__ import annotations
 from metriq.api.batch import batch
 from metriq.api.benchmark import BenchmarkMetrics
 from metriq.api.drawdown import Drawdown, DrawdownDetail, DrawdownDuration
-from metriq.api.metrics import Inputs, Metrics, MetricsResult, metrics
+from metriq.api.metrics import Metrics, MetricsResult, metrics
 from metriq.core.batch import BatchMetrics
 from metriq.core.benchmark import BattingAverage
 from metriq.core.drawdown import DrawdownEpisodes, DrawdownSummary
@@ -29,7 +29,6 @@ __all__ = [
     "DrawdownDuration",
     "DrawdownEpisodes",
     "DrawdownSummary",
-    "Inputs",
     "Metrics",
     "MetricsResult",
     "MinimumTrackRecordLength",

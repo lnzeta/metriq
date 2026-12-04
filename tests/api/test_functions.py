@@ -80,8 +80,10 @@ def test_rf_series_is_subtracted_per_period(prices: np.ndarray, dates: np.ndarra
     """A per-period risk-free series is aligned positionally with returns."""
     rf = np.linspace(0.0, 0.01, prices.size)
     prepared = mq.metrics(prices, dates=dates, kind="prices", rf=rf)
-    excess = prepared.inputs().excess_returns()
-    np.testing.assert_allclose(excess, prepared.inputs().returns() - rf, equal_nan=True)
+    excess = prepared.excess_returns()
+    np.testing.assert_allclose(excess, prepared.returns() - rf, equal_nan=True)
+    overridden = prepared.excess_returns(rf=np.zeros(prepared.n_obs))
+    np.testing.assert_allclose(overridden, prepared.returns(), equal_nan=True)
 
 
 def test_window_methods_cover_since_and_months(prepared: mq.Metrics) -> None:
@@ -128,18 +130,18 @@ def test_var_and_cvar_options(prepared: mq.Metrics) -> None:
     assert np.isfinite(prepared.cvar(confidence=0.99, method="historical"))
 
 
-def test_inputs_views(prepared: mq.Metrics) -> None:
-    """Inputs expose the validated arrays and derived conversions."""
-    inputs = prepared.inputs()
-    np.testing.assert_array_equal(inputs.prices(), inputs.prices())
-    assert inputs.returns().shape == inputs.prices().shape
-    assert inputs.dates().shape == prepared.dates.shape
-    assert inputs.kind() == prepared.kind
-    assert inputs.annualization() == prepared.annualization
-    assert inputs.rf() == prepared.rf
-    assert inputs.name() == prepared.name
-    assert inputs.n_obs() == len(prepared)
-    assert len(inputs) == len(prepared)
+def test_data_views(prepared: mq.Metrics) -> None:
+    """Validated inputs are attributes; calculated series are methods."""
+    assert prepared.prices().shape == prepared.returns().shape
+    assert prepared.dates.shape == prepared.values.shape  # noqa: PD011
+    assert prepared.kind in {"prices", "returns"}
+    assert prepared.annualization > 0
+    assert np.isfinite(np.asarray(prepared.rf, dtype=np.float64)).all()
+    assert prepared.name is None or isinstance(prepared.name, str)
+    assert prepared.n_obs == len(prepared)
+    assert np.shares_memory(prepared.prices(), prepared.values) or np.shares_memory(
+        prepared.returns(), prepared.values
+    )
 
 
 def test_excess_conversion_handles_scalar_and_drop_first(
@@ -148,9 +150,9 @@ def test_excess_conversion_handles_scalar_and_drop_first(
     """Scalar risk-free rates are deannualized and drop_first masks the first row."""
     prepared = mq.metrics(prices, dates=dates, kind="prices", rf=0.02)
     rate = (1.0 + 0.02) ** (1.0 / prepared.annualization) - 1.0
-    expected = prepared.inputs().returns() - rate
-    np.testing.assert_allclose(prepared.inputs().excess_returns(), expected, equal_nan=True)
-    dropped = prepared.inputs().excess_returns(drop_first=True)
+    expected = prepared.returns() - rate
+    np.testing.assert_allclose(prepared.excess_returns(), expected, equal_nan=True)
+    dropped = prepared.excess_returns(drop_first=True)
     assert np.isnan(dropped[0])
     np.testing.assert_allclose(dropped[1:], expected[1:], equal_nan=True)
 
@@ -266,7 +268,7 @@ def test_factory_accepts_pandas_series_directly() -> None:
     )
     prepared = mq.metrics(series)
     assert prepared.cagr() == mq.metrics(series).cagr()
-    assert prepared.inputs().name() == "NAV"
+    assert prepared.name == "NAV"
 
 
 def test_internal_resolvers_cover_raw_and_invalid_inputs(prepared: mq.Metrics) -> None:

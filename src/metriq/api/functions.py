@@ -115,7 +115,7 @@ def _aligned_benchmark(
         fallback_dates=prepared.dates,
     )
     aligned = core_periods.align_benchmark_returns(
-        prepared.inputs().returns(),
+        prepared.returns(),
         prepared.dates,
         benchmark_values,
         benchmark_dates_array,
@@ -136,7 +136,7 @@ def downside_risk(
     """Return the downside deviation below a required return."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
     return core_benchmark.downside_risk(
-        prepared.inputs().returns(),
+        prepared.returns(),
         required_return=required_return,
         annualization=prepared.annualization,
         annualize=annualize,
@@ -152,7 +152,7 @@ def stability(
 ) -> float:
     """Return the R-squared of cumulative log returns against time."""
     prepared = _resolve(data, dates, kind=kind, annualization=None, rf=None, name=name)
-    return core_benchmark.stability_of_timeseries(prepared.inputs().returns())
+    return core_benchmark.stability_of_timeseries(prepared.returns())
 
 
 def _risk_drawdowns(
@@ -162,7 +162,7 @@ def _risk_drawdowns(
 ) -> FloatArray:
     """Return the drawdown series used by drawdown risk measures."""
     return core_drawdown.drawdown_series(
-        prepared.inputs().prices(),
+        prepared.prices(),
         baseline=baseline,
         from_returns=prepared.kind == "returns",
     )
@@ -180,9 +180,7 @@ def evar(
 ) -> float:
     """Return the entropic value at risk of returns."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
-    return float(
-        core_risk.evar(prepared.inputs().returns(), beta=beta, sample_weight=sample_weight)
-    )
+    return float(core_risk.evar(prepared.returns(), beta=beta, sample_weight=sample_weight))
 
 
 def edar(
@@ -245,7 +243,7 @@ def gini(
 ) -> float:
     """Return the Gini mean difference of returns."""
     prepared = _resolve(data, dates, kind=kind, annualization=None, rf=None, name=name)
-    return float(core_risk.gini_mean_difference(prepared.inputs().returns()))
+    return float(core_risk.gini_mean_difference(prepared.returns()))
 
 
 def mad(
@@ -259,9 +257,7 @@ def mad(
 ) -> float:
     """Return the mean absolute deviation of returns."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
-    return float(
-        core_risk.mean_absolute_deviation(prepared.inputs().returns(), sample_weight=sample_weight)
-    )
+    return float(core_risk.mean_absolute_deviation(prepared.returns(), sample_weight=sample_weight))
 
 
 def entropic_risk(
@@ -278,7 +274,7 @@ def entropic_risk(
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
     return float(
         core_risk.entropic_risk_measure(
-            prepared.inputs().returns(),
+            prepared.returns(),
             theta=theta,
             sample_weight=sample_weight,
         )
@@ -299,7 +295,7 @@ def first_lower_partial_moment(
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
     return float(
         core_risk.first_lower_partial_moment(
-            prepared.inputs().returns(),
+            prepared.returns(),
             threshold=threshold,
             sample_weight=sample_weight,
         )
@@ -320,7 +316,7 @@ def fourth_lower_partial_moment(
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
     return float(
         core_risk.fourth_lower_partial_moment(
-            prepared.inputs().returns(),
+            prepared.returns(),
             threshold=threshold,
             sample_weight=sample_weight,
         )
@@ -339,7 +335,7 @@ def probabilistic_sharpe_ratio(
     """Return the probabilistic Sharpe ratio against a zero benchmark."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
     return core_inference.probabilistic_sharpe_ratio(
-        prepared.inputs().returns(),
+        prepared.returns(),
         risk_free_rate=risk_free_rate,
         annualization=prepared.annualization,
     )
@@ -361,7 +357,7 @@ def minimum_track_record_length(
     """Return the minimum track record length for a Sharpe ratio."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
     return core_inference.minimum_track_record_length(
-        prepared.inputs().returns(),
+        prepared.returns(),
         benchmark_sharpe=benchmark_sharpe,
         confidence=confidence,
         annualization=prepared.annualization,
@@ -387,7 +383,7 @@ def deflated_sharpe_ratio(
     """Return the deflated Sharpe ratio after a selection search."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
     return core_inference.deflated_sharpe_ratio(
-        prepared.inputs().returns(),
+        prepared.returns(),
         trial_sharpe_ratios,
         risk_free_rate=risk_free_rate,
         annualization=prepared.annualization,
@@ -423,7 +419,7 @@ def sharpe_confidence_interval(
     """Return a confidence interval for the annualized Sharpe ratio."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
     return core_inference.sharpe_confidence_interval(
-        prepared.inputs().returns(),
+        prepared.returns(),
         method=method,
         confidence=confidence,
         n_lags=n_lags,
@@ -481,7 +477,7 @@ def rolling_sharpe(
     """Return a rolling Sharpe ratio with leading NaNs."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
     return core_rolling.rolling_sharpe(
-        prepared.inputs().returns(),
+        prepared.returns(),
         window,
         rf=rf,
         annualization=prepared.annualization,
@@ -508,7 +504,7 @@ def rolling_sortino(
     """Return a rolling Sortino ratio with leading NaNs."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
     return core_rolling.rolling_sortino(
-        prepared.inputs().returns(),
+        prepared.returns(),
         window,
         required_return=required_return,
         annualization=prepared.annualization,
@@ -534,7 +530,7 @@ def rolling_volatility(
     """Return rolling volatility with leading NaNs."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
     return core_rolling.rolling_volatility(
-        prepared.inputs().returns(),
+        prepared.returns(),
         window,
         annualization=prepared.annualization,
         annualize=annualize,
@@ -671,7 +667,7 @@ def rolling_downside_risk(
     """Return rolling downside deviation with leading NaNs."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
     return core_rolling.rolling_downside_risk(
-        prepared.inputs().returns(),
+        prepared.returns(),
         window,
         required_return=required_return,
         annualization=prepared.annualization,
@@ -897,7 +893,7 @@ def rolling_cagr(
     """Return rolling CAGR with leading NaNs."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
     return core_rolling.rolling_cagr(
-        prepared.inputs().returns(),
+        prepared.returns(),
         window,
         annualization=prepared.annualization,
         nan_policy=nan_policy,
@@ -970,7 +966,7 @@ def mean(
     """Return the arithmetic mean return."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
     return core_metrics.mean_return(
-        prepared.inputs().returns(),
+        prepared.returns(),
         annualization=prepared.annualization,
         annualize=annualize,
     )
@@ -988,7 +984,7 @@ def volatility(
     """Return the sample volatility of returns."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
     return core_metrics.volatility(
-        prepared.inputs().returns(),
+        prepared.returns(),
         annualization=prepared.annualization,
         annualize=annualize,
     )
@@ -1009,7 +1005,7 @@ def sharpe(
     """Return the Sharpe ratio of excess returns."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=rf, name=name)
     return core_metrics.sharpe(
-        prepared.inputs().returns(),
+        prepared.returns(),
         prepared.rf,
         annualization=prepared.annualization,
         annualize=annualize,
@@ -1033,7 +1029,7 @@ def sortino(
     """Return the Sortino ratio of excess returns."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=rf, name=name)
     return core_metrics.sortino(
-        prepared.inputs().returns(),
+        prepared.returns(),
         prepared.rf,
         annualization=prepared.annualization,
         annualize=annualize,
@@ -1075,7 +1071,7 @@ def max_drawdown(
     """Return the maximum drawdown as a negative fraction."""
     prepared = _resolve(data, dates, kind=kind, annualization=None, rf=None, name=name)
     return core_drawdown.max_drawdown(
-        prepared.inputs().prices(),
+        prepared.prices(),
         baseline=baseline,
         from_returns=prepared.kind == "returns",
     )
@@ -1103,7 +1099,7 @@ def skew(
 ) -> float:
     """Return the unbiased Fisher skewness of returns."""
     prepared = _resolve(data, dates, kind=kind, annualization=None, rf=None, name=name)
-    return core_metrics.skew(prepared.inputs().returns())
+    return core_metrics.skew(prepared.returns())
 
 
 def kurtosis(
@@ -1115,7 +1111,7 @@ def kurtosis(
 ) -> float:
     """Return the unbiased Fisher excess kurtosis of returns."""
     prepared = _resolve(data, dates, kind=kind, annualization=None, rf=None, name=name)
-    return core_metrics.kurtosis(prepared.inputs().returns())
+    return core_metrics.kurtosis(prepared.returns())
 
 
 def best(
@@ -1129,9 +1125,7 @@ def best(
 ) -> float:
     """Return the best return, optionally within calendar periods."""
     prepared = _resolve(data, dates, kind=kind, annualization=None, rf=None, name=name)
-    return core_metrics.best(
-        prepared.inputs().returns(), prepared.dates, freq=freq, compounded=compounded
-    )
+    return core_metrics.best(prepared.returns(), prepared.dates, freq=freq, compounded=compounded)
 
 
 def worst(
@@ -1145,9 +1139,7 @@ def worst(
 ) -> float:
     """Return the worst return, optionally within calendar periods."""
     prepared = _resolve(data, dates, kind=kind, annualization=None, rf=None, name=name)
-    return core_metrics.worst(
-        prepared.inputs().returns(), prepared.dates, freq=freq, compounded=compounded
-    )
+    return core_metrics.worst(prepared.returns(), prepared.dates, freq=freq, compounded=compounded)
 
 
 def win_rate(
@@ -1162,7 +1154,7 @@ def win_rate(
     """Return the share of positive non-zero returns."""
     prepared = _resolve(data, dates, kind=kind, annualization=None, rf=None, name=name)
     return core_metrics.win_rate(
-        prepared.inputs().returns(), prepared.dates, freq=freq, compounded=compounded
+        prepared.returns(), prepared.dates, freq=freq, compounded=compounded
     )
 
 
@@ -1175,7 +1167,7 @@ def profit_factor(
 ) -> float:
     """Return gross wins divided by gross losses."""
     prepared = _resolve(data, dates, kind=kind, annualization=None, rf=None, name=name)
-    return core_metrics.profit_factor(prepared.inputs().returns())
+    return core_metrics.profit_factor(prepared.returns())
 
 
 def var(
@@ -1189,9 +1181,7 @@ def var(
 ) -> float:
     """Return parametric normal Value at Risk."""
     prepared = _resolve(data, dates, kind=kind, annualization=None, rf=None, name=name)
-    return core_metrics.value_at_risk(
-        prepared.inputs().returns(), sigma=sigma, confidence=confidence
-    )
+    return core_metrics.value_at_risk(prepared.returns(), sigma=sigma, confidence=confidence)
 
 
 def cvar(
@@ -1207,7 +1197,7 @@ def cvar(
     """Return Conditional Value at Risk (expected shortfall)."""
     prepared = _resolve(data, dates, kind=kind, annualization=None, rf=None, name=name)
     return core_metrics.conditional_value_at_risk(
-        prepared.inputs().returns(),
+        prepared.returns(),
         sigma=sigma,
         confidence=confidence,
         method=method,
@@ -1229,7 +1219,7 @@ def adjusted_sortino(
     """Return the adjusted Sortino ratio."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=rf, name=name)
     return core_metrics.adjusted_sortino(
-        prepared.inputs().returns(),
+        prepared.returns(),
         prepared.rf,
         annualization=prepared.annualization,
         annualize=annualize,
@@ -1251,7 +1241,7 @@ def omega(
     """Return the Omega ratio."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=rf, name=name)
     return core_metrics.omega(
-        prepared.inputs().returns(),
+        prepared.returns(),
         prepared.rf,
         required_return=required_return,
         annualization=prepared.annualization,
@@ -1269,7 +1259,7 @@ def gain_to_pain_ratio(
 ) -> float:
     """Return Schwager's gain-to-pain ratio."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
-    return core_metrics.gain_to_pain_ratio(prepared.inputs().returns(), prepared.dates, freq=freq)
+    return core_metrics.gain_to_pain_ratio(prepared.returns(), prepared.dates, freq=freq)
 
 
 def avg_up_return(
@@ -1282,7 +1272,7 @@ def avg_up_return(
 ) -> float:
     """Return the mean positive return."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
-    return core_metrics.avg_up_return(prepared.inputs().returns())
+    return core_metrics.avg_up_return(prepared.returns())
 
 
 def avg_down_return(
@@ -1295,7 +1285,7 @@ def avg_down_return(
 ) -> float:
     """Return the mean non-positive return."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
-    return core_metrics.avg_down_return(prepared.inputs().returns())
+    return core_metrics.avg_down_return(prepared.returns())
 
 
 def positive_share(
@@ -1309,7 +1299,7 @@ def positive_share(
 ) -> float:
     """Return the share of positive observations."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
-    return core_metrics.positive_share(prepared.inputs().returns(), exclude_first=exclude_first)
+    return core_metrics.positive_share(prepared.returns(), exclude_first=exclude_first)
 
 
 def win_year_rate(
@@ -1326,7 +1316,7 @@ def win_year_rate(
     """Return the share of positive calendar-year returns."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
     yearly = core_periods.yearly_returns(
-        prepared.inputs().returns(),
+        prepared.returns(),
         prepared.dates,
         compounded=compounded,
     ).values
@@ -1349,7 +1339,7 @@ def twelve_month_win_rate(
     """Return the share of positive rolling twelve-month returns."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
     return core_metrics.twelve_month_win_rate(
-        prepared.inputs().prices(),
+        prepared.prices(),
         prepared.dates,
         resampled=resampled,
     )
@@ -1365,7 +1355,7 @@ def autocorr_penalty(
 ) -> float:
     """Return the autocorrelation penalty factor."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
-    return core_metrics.autocorr_penalty(prepared.inputs().returns())
+    return core_metrics.autocorr_penalty(prepared.returns())
 
 
 def exposure(
@@ -1378,7 +1368,7 @@ def exposure(
 ) -> float:
     """Return the share of periods with a non-zero return."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
-    return core_metrics.exposure(prepared.inputs().returns())
+    return core_metrics.exposure(prepared.returns())
 
 
 def avg_win_return(
@@ -1394,7 +1384,7 @@ def avg_win_return(
     """Return the mean strictly positive return."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
     return core_metrics.avg_win_return(
-        prepared.inputs().returns(),
+        prepared.returns(),
         prepared.dates,
         freq=freq,
         compounded=compounded,
@@ -1414,7 +1404,7 @@ def avg_loss_return(
     """Return the mean strictly negative return."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
     return core_metrics.avg_loss_return(
-        prepared.inputs().returns(),
+        prepared.returns(),
         prepared.dates,
         freq=freq,
         compounded=compounded,
@@ -1431,7 +1421,7 @@ def payoff_ratio(
 ) -> float:
     """Return the average win over the absolute average loss."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
-    return core_metrics.payoff_ratio(prepared.inputs().returns())
+    return core_metrics.payoff_ratio(prepared.returns())
 
 
 def win_loss_ratio(
@@ -1444,7 +1434,7 @@ def win_loss_ratio(
 ) -> float:
     """Return the win-loss ratio."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
-    return core_metrics.win_loss_ratio(prepared.inputs().returns())
+    return core_metrics.win_loss_ratio(prepared.returns())
 
 
 def tail_ratio(
@@ -1458,7 +1448,7 @@ def tail_ratio(
 ) -> float:
     """Return the upper-tail to lower-tail ratio."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
-    return core_metrics.tail_ratio(prepared.inputs().returns(), cutoff=cutoff)
+    return core_metrics.tail_ratio(prepared.returns(), cutoff=cutoff)
 
 
 def outlier_win_ratio(
@@ -1472,7 +1462,7 @@ def outlier_win_ratio(
 ) -> float:
     """Return the upper-outlier ratio."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
-    return core_metrics.outlier_win_ratio(prepared.inputs().returns(), quantile=quantile)
+    return core_metrics.outlier_win_ratio(prepared.returns(), quantile=quantile)
 
 
 def outlier_loss_ratio(
@@ -1486,7 +1476,7 @@ def outlier_loss_ratio(
 ) -> float:
     """Return the lower-outlier ratio."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
-    return core_metrics.outlier_loss_ratio(prepared.inputs().returns(), quantile=quantile)
+    return core_metrics.outlier_loss_ratio(prepared.returns(), quantile=quantile)
 
 
 def common_sense_ratio(
@@ -1500,7 +1490,7 @@ def common_sense_ratio(
 ) -> float:
     """Return the common-sense ratio."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
-    return core_metrics.common_sense_ratio(prepared.inputs().returns(), zero_loss=zero_loss)
+    return core_metrics.common_sense_ratio(prepared.returns(), zero_loss=zero_loss)
 
 
 def cpc_index(
@@ -1514,7 +1504,7 @@ def cpc_index(
 ) -> float:
     """Return the CPC index."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
-    return core_metrics.cpc_index(prepared.inputs().returns(), zero_loss=zero_loss)
+    return core_metrics.cpc_index(prepared.returns(), zero_loss=zero_loss)
 
 
 def recovery_factor(
@@ -1528,7 +1518,7 @@ def recovery_factor(
 ) -> float:
     """Return the recovery factor."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=rf, name=name)
-    return core_metrics.recovery_factor(prepared.inputs().returns(), _scalar_rf(prepared, rf))
+    return core_metrics.recovery_factor(prepared.returns(), _scalar_rf(prepared, rf))
 
 
 def ulcer_index(
@@ -1541,7 +1531,7 @@ def ulcer_index(
 ) -> float:
     """Return the Ulcer Index."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
-    return core_metrics.ulcer_index(prepared.inputs().returns())
+    return core_metrics.ulcer_index(prepared.returns())
 
 
 def serenity_index(
@@ -1555,7 +1545,7 @@ def serenity_index(
 ) -> float:
     """Return the Serenity Index."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=rf, name=name)
-    return core_metrics.serenity_index(prepared.inputs().returns(), _scalar_rf(prepared, rf))
+    return core_metrics.serenity_index(prepared.returns(), _scalar_rf(prepared, rf))
 
 
 def window_return(
@@ -1574,7 +1564,7 @@ def window_return(
     if months is None and since is None:
         months = 1
     return core_metrics.window_return(
-        prepared.inputs().returns(),
+        prepared.returns(),
         prepared.dates,
         months=months,
         since=since,
@@ -1597,7 +1587,7 @@ def window_cagr(
     if months is None:
         months = 1
     return core_metrics.window_cagr(
-        prepared.inputs().returns(),
+        prepared.returns(),
         prepared.dates,
         months=months,
         compounded=compounded,
@@ -1617,7 +1607,7 @@ def anchored_cagr(
     """Return a CAGR from a calendar anchor to the last price."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
     return core_metrics.anchored_cagr(
-        prepared.inputs().prices(),
+        prepared.prices(),
         prepared.dates,
         years,
         annualization=prepared.annualization,
@@ -1637,7 +1627,7 @@ def expected_return(
     """Return the geometric mean return per period."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
     return core_metrics.expected_return(
-        prepared.inputs().returns(),
+        prepared.returns(),
         prepared.dates,
         freq=freq,
         compounded=compounded,
@@ -1654,7 +1644,7 @@ def avg_nonzero_return(
 ) -> float:
     """Return the mean return excluding exact zeros."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
-    return core_metrics.avg_nonzero_return(prepared.inputs().returns())
+    return core_metrics.avg_nonzero_return(prepared.returns())
 
 
 def profit_ratio(
@@ -1667,7 +1657,7 @@ def profit_ratio(
 ) -> float:
     """Return the profit ratio."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
-    return core_metrics.profit_ratio(prepared.inputs().returns())
+    return core_metrics.profit_ratio(prepared.returns())
 
 
 def risk_return_ratio(
@@ -1680,7 +1670,7 @@ def risk_return_ratio(
 ) -> float:
     """Return the mean return over sample volatility."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
-    return core_metrics.risk_return_ratio(prepared.inputs().returns())
+    return core_metrics.risk_return_ratio(prepared.returns())
 
 
 def ulcer_performance_index(
@@ -1694,9 +1684,7 @@ def ulcer_performance_index(
 ) -> float:
     """Return the Ulcer Performance Index."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=rf, name=name)
-    return core_metrics.ulcer_performance_index(
-        prepared.inputs().returns(), _scalar_rf(prepared, rf)
-    )
+    return core_metrics.ulcer_performance_index(prepared.returns(), _scalar_rf(prepared, rf))
 
 
 def risk_adjusted_return(
@@ -1713,7 +1701,7 @@ def risk_adjusted_return(
     """Return the CAGR of excess returns divided by exposure."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=rf, name=name)
     return core_metrics.risk_adjusted_return(
-        prepared.inputs().returns(),
+        prepared.returns(),
         prepared.rf,
         annualization=prepared.annualization,
         cagr_periods=prepared.annualization if cagr_periods is None else cagr_periods,
@@ -1731,7 +1719,7 @@ def kelly_criterion(
 ) -> float:
     """Return the fixed-odds Kelly fraction."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
-    return core_metrics.kelly_criterion(prepared.inputs().returns())
+    return core_metrics.kelly_criterion(prepared.returns())
 
 
 def risk_of_ruin(
@@ -1744,7 +1732,7 @@ def risk_of_ruin(
 ) -> float:
     """Return the gambler's-ruin probability."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
-    return core_metrics.risk_of_ruin(prepared.inputs().returns())
+    return core_metrics.risk_of_ruin(prepared.returns())
 
 
 def consecutive_wins(
@@ -1757,7 +1745,7 @@ def consecutive_wins(
 ) -> float:
     """Return the longest run of strictly positive returns."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
-    return float(core_metrics.consecutive_wins(prepared.inputs().returns()))
+    return float(core_metrics.consecutive_wins(prepared.returns()))
 
 
 def consecutive_losses(
@@ -1770,7 +1758,7 @@ def consecutive_losses(
 ) -> float:
     """Return the longest run of strictly negative returns."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
-    return float(core_metrics.consecutive_losses(prepared.inputs().returns()))
+    return float(core_metrics.consecutive_losses(prepared.returns()))
 
 
 def drawdown(
@@ -1787,7 +1775,7 @@ def drawdown(
     """Return the drawdown series, episodes, and maximum drawdown."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
     result = core_drawdown.drawdown_result(
-        prepared.inputs().prices(),
+        prepared.prices(),
         prepared.dates,
         baseline=baseline,
         episode_policy=episode_policy,

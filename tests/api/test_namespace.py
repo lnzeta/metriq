@@ -67,11 +67,13 @@ def test_result_dir_lists_metrics(prepared: mq.Metrics) -> None:
     assert "sharpe" in dir(result)
 
 
-def test_inputs_view_shares_prepared_data(prepared: mq.Metrics) -> None:
-    """Inputs expose the validated arrays without copying."""
-    inputs = prepared.inputs()
-    assert inputs.prices() is prepared.values or np.shares_memory(inputs.prices(), prepared.values)
-    assert inputs.kind() in {"prices", "returns"}
-    assert inputs.dates().shape == prepared.dates.shape
-    assert inputs.n_obs() == len(prepared)
-    assert inputs.excess_returns().shape == inputs.returns().shape
+def test_data_views_share_prepared_arrays(prepared: mq.Metrics) -> None:
+    """Data views expose the validated arrays without copying."""
+    assert np.shares_memory(prepared.prices(), prepared.values)
+    assert prepared.returns().shape == prepared.values.shape
+    assert prepared.dates.shape == prepared.values.shape
+    assert prepared.kind in {"prices", "returns"}
+    assert prepared.n_obs == len(prepared)
+    excess = prepared.excess_returns()
+    assert excess.shape == prepared.returns().shape
+    assert prepared.excess_returns() is excess

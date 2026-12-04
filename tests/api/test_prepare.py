@@ -44,16 +44,16 @@ def test_prepared_views_are_consistent_and_read_only(prices: np.ndarray, dates: 
     """Prices input exposes returns derived from prices and frozen arrays."""
     prepared = mq.metrics(prices, dates=dates, kind="prices", name="NAV")
     np.testing.assert_array_equal(prepared.values, prices)
-    np.testing.assert_array_equal(prepared.inputs().prices(), prices)
-    assert np.isnan(prepared.inputs().returns()[0])
-    np.testing.assert_allclose(prepared.inputs().returns()[1:], prices[1:] / prices[:-1] - 1.0)
+    np.testing.assert_array_equal(prepared.prices(), prices)
+    assert np.isnan(prepared.returns()[0])
+    np.testing.assert_allclose(prepared.returns()[1:], prices[1:] / prices[:-1] - 1.0)
     assert prepared.n_obs == prices.size
     assert len(prepared) == prices.size
     assert prepared.name == "NAV"
     arrays = (
         prepared.values,  # noqa: PD011
-        prepared.inputs().prices(),
-        prepared.inputs().returns(),
+        prepared.prices(),
+        prepared.returns(),
         prepared.dates,
     )
     for array in arrays:
@@ -67,8 +67,8 @@ def test_returns_input_rebuilds_prices_from_one() -> None:
     returns = np.array([-0.02, 0.01, 0.03])
     dates = make_dates(returns.size)
     prepared = mq.metrics(returns, dates=dates, kind="returns")
-    np.testing.assert_array_equal(prepared.inputs().returns(), returns)
-    np.testing.assert_allclose(prepared.inputs().prices(), np.cumprod(1.0 + returns))
+    np.testing.assert_array_equal(prepared.returns(), returns)
+    np.testing.assert_allclose(prepared.prices(), np.cumprod(1.0 + returns))
     assert prepared.kind == "returns"
 
 
@@ -86,15 +86,15 @@ def test_explicit_kind_wins_over_detection() -> None:
     dates = make_dates(3)
     prepared = mq.metrics([1.0, 2.0, 3.0], dates=dates, kind="returns")
     assert prepared.kind == "returns"
-    np.testing.assert_allclose(prepared.inputs().prices(), np.cumprod([2.0, 3.0, 4.0]))
+    np.testing.assert_allclose(prepared.prices(), np.cumprod([2.0, 3.0, 4.0]))
 
 
 def test_prepared_accepts_interior_missing_values() -> None:
     """NaN observations are preserved, not filled."""
     dates = make_dates(4)
     prepared = mq.metrics([100.0, np.nan, 102.0, 101.0], dates=dates, kind="prices")
-    assert np.isnan(prepared.inputs().returns()[1])
-    assert np.isnan(prepared.inputs().returns()[2])
+    assert np.isnan(prepared.returns()[1])
+    assert np.isnan(prepared.returns()[2])
 
 
 def test_single_and_two_row_series_prepare() -> None:
