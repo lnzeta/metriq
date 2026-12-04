@@ -5,3 +5,10 @@
     <h1 class="modulename">{{ module.modulename }}</h1>
   {% endif %}
 {% endmacro %}
+
+{% block module_contents %}
+  {% if ".. include::" in (module.docstring or "") %}
+    <h2>API documentation</h2>
+  {% endif %}
+  {{ super() }}
+{% endblock %}
