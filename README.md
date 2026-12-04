@@ -158,22 +158,6 @@ metrics.minimum_track_record_length()
 `sample_weight` is available on the weighted risk primitives (`evar`, `edar`,
 `dar`, `cdar`, `mad`, `entropic_risk`, and the lower partial moments).
 
-### Migrating from 0.4
-
-| 0.4 | 0.5 |
-|---|---|
-| `mq.prepare(x, dates, kind=...)` | `mq.metrics(x, dates=dates, kind=...)` |
-| `prepared.prices` / `.returns` | `metrics.prices()` / `.returns()` |
-| `prepared.dates` / `.kind` / `.rf` | `metrics.dates` / `.kind` / `.rf` |
-| `prepared.metrics()` | `metrics.compute()` or `metrics.compute(eager=True)` |
-| `mq.sharpe(prepared)` | `metrics.sharpe()` |
-| `mq.metrics(prepared).sharpe` | `metrics.compute().sharpe` |
-| `mq.alpha(prepared, benchmark)` | `metrics.compare(benchmark).alpha()` |
-| `prepared.drawdown().avg_drawdown` | `metrics.drawdown().avg_drawdown()` |
-| `mq.rolling_sharpe(prepared, 60)` | `metrics.rolling_sharpe(60)` |
-| `mq.to_excess_returns(prepared)` | `metrics.excess_returns()` |
-| `mq.batch(...)` | unchanged |
-
 ## Adapters
 
 Optional adapters expose compatible numeric surfaces for existing
