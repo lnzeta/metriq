@@ -304,21 +304,9 @@ core (numpy)  <-  API  <-  adapters
 
 Requires [uv](https://docs.astral.sh/uv/) and Python 3.12-3.14.
 
-```console
-uv sync --all-extras
-uv run poe lint
-uv run poe typecheck
-uv run poe test
-uv run poe check         # lint + format-check + typecheck + complexity + non-slow tests
-uv run poe full          # static checks + coverage + delta + bench
-```
-
-Other tasks: `format`, `format-check`, `fix`, `test-fast` (pytest-testmon over
-the same selection as `test`), `static` (lint + format-check + typecheck +
-complexity), `complexity` (complexipy), `coverage` (non-benchmark suite,
-including slow tests), `coverage-delta` (diff-cover against
-`origin/main`), `bench`, and `profile-tests` (pyinstrument over the test suite,
-including slow tests but excluding performance benchmarks).
+Set up with `uv sync --all-extras`. Poe tasks are defined under
+`[tool.poe.tasks]` in `pyproject.toml`; run `uv run poe --help` to see the
+available tasks and their commands.
 
 `bench` runs report-only performance comparisons on deterministic synthetic
 data and prints medians plus environment versions; it enforces no timing
