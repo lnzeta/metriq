@@ -52,7 +52,7 @@ dev = [
     "pytest-xdist>=3.6",
     "quantstats==0.0.86",
     "ruff>=0.9",
-    "skfolio==1.15.9",
+    "skfolio==1.15.10",
     "syrupy>=4.7",
     "ty==0.0.114",
     "vectorbt>=1.2.2",
