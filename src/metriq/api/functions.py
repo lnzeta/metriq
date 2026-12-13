@@ -1534,6 +1534,119 @@ def ulcer_index(
     return core_metrics.ulcer_index(prepared.returns())
 
 
+def pain_index(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+) -> float:
+    """Return the Pain Index."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    return core_metrics.pain_index(prepared.returns())
+
+
+def pain_ratio(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    cagr_basis: core_metrics.CagrBasis = "calendar",
+    drawdown_baseline: core_drawdown.BaselinePolicy = "running_max",
+    compounded: bool = True,
+) -> float:
+    """Return the Pain Ratio (CAGR divided by the Pain Index)."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    return core_metrics.pain_ratio(
+        prepared.values,
+        prepared.dates,
+        kind=prepared.kind,
+        annualization=prepared.annualization,
+        cagr_basis=cagr_basis,
+        drawdown_baseline=drawdown_baseline,
+        compounded=compounded,
+    )
+
+
+def sterling_ratio(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    cagr_basis: core_metrics.CagrBasis = "calendar",
+    drawdown_baseline: core_drawdown.BaselinePolicy = "running_max",
+    compounded: bool = True,
+    largest_drawdowns: int = 3,
+    adjustment: float = 0.1,
+) -> float:
+    """Return the Sterling Ratio (CAGR over average largest drawdown plus adjustment)."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    return core_metrics.sterling_ratio(
+        prepared.values,
+        prepared.dates,
+        kind=prepared.kind,
+        annualization=prepared.annualization,
+        cagr_basis=cagr_basis,
+        drawdown_baseline=drawdown_baseline,
+        compounded=compounded,
+        largest_drawdowns=largest_drawdowns,
+        adjustment=adjustment,
+    )
+
+
+def burke_ratio(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    cagr_basis: core_metrics.CagrBasis = "calendar",
+    drawdown_baseline: core_drawdown.BaselinePolicy = "running_max",
+    compounded: bool = True,
+    modified: bool = True,
+) -> float:
+    """Return the (modified by default) Burke Ratio."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    return core_metrics.burke_ratio(
+        prepared.values,
+        prepared.dates,
+        kind=prepared.kind,
+        annualization=prepared.annualization,
+        cagr_basis=cagr_basis,
+        drawdown_baseline=drawdown_baseline,
+        compounded=compounded,
+        modified=modified,
+    )
+
+
+def kappa_ratio(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    rf: float | object | None = None,
+    name: str | None = None,
+    order: float = 3.0,
+    annualize: bool = True,
+) -> float:
+    """Return the Kappa Ratio (order 3 by default; order 2 is the Sortino ratio)."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=rf, name=name)
+    return core_metrics.kappa_ratio(
+        prepared.returns(),
+        _scalar_rf(prepared, rf),
+        annualization=prepared.annualization,
+        order=order,
+        annualize=annualize,
+    )
+
+
 def serenity_index(
     data: object,
     dates: object | None = None,

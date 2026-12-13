@@ -12,7 +12,7 @@ from metriq.api.benchmark import BenchmarkMetrics
 from metriq.api.drawdown import Drawdown, DrawdownDetail, DrawdownDuration
 from metriq.api.metrics import Metrics, MetricsResult, metrics
 from metriq.core.batch import BatchMetrics
-from metriq.core.benchmark import BattingAverage
+from metriq.core.benchmark import BattingAverage, RiskDecomposition
 from metriq.core.drawdown import DrawdownEpisodes, DrawdownSummary
 from metriq.core.inference import (
     MinimumTrackRecordLength,
@@ -32,6 +32,7 @@ __all__ = [
     "Metrics",
     "MetricsResult",
     "MinimumTrackRecordLength",
+    "RiskDecomposition",
     "SharpeConfidenceInterval",
     "SharpeDifferenceTest",
     "batch",

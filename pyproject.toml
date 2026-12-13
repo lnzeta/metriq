@@ -54,7 +54,7 @@ dev = [
     "ruff>=0.9",
     "skfolio==1.15.9",
     "syrupy>=4.7",
-    "ty==0.0.114",
+    "ty==1.4.0",
     "vectorbt>=1.2.2",
 ]
 
@@ -178,6 +178,7 @@ docs-serve = { cmd = "pdoc -t docs/pdoc --docformat google --math --mermaid -n -
 profile = { cmd = "pyinstrument -i 0.001 scripts/profile_consumer.py --no-cprofile", help = "Sample the consumer API with pyinstrument (terminal call tree)." }
 profile-artifacts = { cmd = "python scripts/profile_consumer.py", help = "cProfile the consumer API; writes tmp/profile/{profile.json,cold.prof,steady.prof} with per-scenario timings." }
 test-profile = { cmd = "pyinstrument -i 0.01 -m pytest -q -n 0 -m 'not performance'", help = "Sample the test suite with pyinstrument (slow included, performance excluded)." }
+api-surface = { cmd = "pytest -q tests/api/test_registry.py tests/api/test_namespace.py tests/api/test_functions.py", help = "Run the registry classification, snapshot, and parity surface tests." }
 static = ["lint", "format-check", "typecheck", "complexity", "docs"]
 check = ["static", "test"]
 full = ["static", "coverage", "coverage-delta", "bench"]

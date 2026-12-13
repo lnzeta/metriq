@@ -52,6 +52,11 @@ Scalar metrics are methods of the object returned by `metriq.metrics(...)`.
 | `cpc_index` | finite |
 | `recovery_factor` | finite |
 | `ulcer_index` | finite |
+| `pain_index` | finite |
+| `pain_ratio` | finite |
+| `sterling_ratio` | finite |
+| `burke_ratio` | finite |
+| `kappa_ratio` | finite |
 | `serenity_index` | finite |
 | `expected_return` | finite |
 | `profit_ratio` | finite |
@@ -80,9 +85,12 @@ Available through `metrics.compare(benchmark)`.
 - `alpha`
 - `alpha_beta`
 - `annualized_information_ratio`
+- `appraisal_ratio`
 - `batting_average`
+- `bear_beta`
 - `beta`
 - `beta_fragility_heuristic`
+- `bull_beta`
 - `capture`
 - `correlation`
 - `down_alpha_beta`
@@ -90,14 +98,20 @@ Available through `metrics.compare(benchmark)`.
 - `information_ratio`
 - `m_squared`
 - `r_squared`
+- `risk_decomposition`
 - `rolling_alpha`
 - `rolling_alpha_beta`
 - `rolling_beta`
 - `rolling_capture`
 - `rolling_correlation`
 - `rolling_down_capture`
+- `rolling_excess_sharpe`
 - `rolling_up_capture`
 - `rolling_up_down_capture`
+- `specific_risk`
+- `systematic_risk`
+- `timing_ratio`
+- `total_risk`
 - `tracking_error`
 - `treynor_ratio`
 - `up_alpha_beta`
@@ -108,7 +122,6 @@ Available through `metrics.compare(benchmark)`.
 
 - `rolling_cagr`
 - `rolling_downside_risk`
-- `rolling_excess_sharpe`
 - `rolling_max_drawdown`
 - `rolling_sharpe`
 - `rolling_sortino`

@@ -19,6 +19,7 @@ from metriq.core.drawdown import (
     BaselinePolicy,
     auto_drawdown_series,
     auto_max_drawdown,
+    drawdown_series,
     max_drawdown,
 )
 from metriq.core.periods import grouped_returns, rolling_12m_returns, rolling_resampled_returns
@@ -1300,6 +1301,291 @@ def ulcer_index(returns: object) -> float:
     """
     array = _as_values(returns)
     return _ulcer_from_drawdown(auto_drawdown_series(array), array.size)
+
+
+def _pain_from_drawdown(drawdown: FloatArray) -> float:
+    """Return the Pain Index (mean absolute drawdown) from a drawdown series."""
+    observed = drawdown[~np.isnan(drawdown)]
+    if observed.size == 0:
+        return float("nan")
+    return float(np.mean(np.abs(observed)))
+
+
+def pain_index(returns: object) -> float:
+    """Calculate the Pain Index (mean absolute drawdown over all observations).
+
+    Args:
+        returns: Per-period simple returns, or prices detected from the sample.
+
+    Returns:
+        The Pain Index, or NaN for an empty or all-missing sample.
+    """
+    array = _as_values(returns)
+    return _pain_from_drawdown(auto_drawdown_series(array))
+
+
+def _drawdown_troughs(drawdown: FloatArray) -> FloatArray:
+    """Return each underwater run's trough depth, deepest first."""
+    troughs: list[float] = []
+    current: float | None = None
+    for value in drawdown:
+        if value < 0.0:
+            current = float(value) if current is None else min(current, float(value))
+        elif current is not None:
+            troughs.append(current)
+            current = None
+    if current is not None:
+        troughs.append(current)
+    troughs.sort()
+    return np.asarray(troughs, dtype=np.float64)
+
+
+def _drawdown_ratio_parts(
+    values: object,
+    dates: object | None,
+    *,
+    kind: Kind,
+    annualization: float,
+    cagr_basis: CagrBasis,
+    drawdown_baseline: BaselinePolicy,
+    compounded: bool,
+) -> tuple[float, FloatArray]:
+    """Return the CAGR numerator and drawdown series used by the drawdown ratios."""
+    series_kind = as_kind(kind)
+    array = _as_values(values)
+    if series_kind == "returns":
+        price_path = to_prices(array, start=1.0, nan_policy="zero")
+        from_returns = True
+    else:
+        price_path = array
+        from_returns = False
+    growth_rate = cagr(
+        array,
+        dates,
+        kind=series_kind,
+        basis=cagr_basis,
+        annualization=annualization,
+        compounded=compounded,
+    )
+    drawdown = drawdown_series(price_path, baseline=drawdown_baseline, from_returns=from_returns)
+    return growth_rate, drawdown
+
+
+def pain_ratio(
+    values: object,
+    dates: object | None = None,
+    *,
+    kind: Kind = "prices",
+    annualization: float = _DEFAULT_ANNUALIZATION,
+    cagr_basis: CagrBasis = "calendar",
+    drawdown_baseline: BaselinePolicy = "running_max",
+    compounded: bool = True,
+) -> float:
+    """Calculate the Pain Ratio (CAGR divided by the Pain Index).
+
+    The Pain Index here is the mean absolute drawdown of the kind-resolved
+    price path, as in :func:`calmar` but averaging every observation rather
+    than taking only the maximum drawdown.
+
+    Args:
+        values: Prices or simple returns.
+        dates: Dates, required for a calendar-basis CAGR.
+        kind: ``"prices"`` or ``"returns"``.
+        annualization: Periods per year for a periods-basis CAGR.
+        cagr_basis: ``"calendar"`` or ``"periods"``.
+        drawdown_baseline: Drawdown baseline policy.
+        compounded: Compound returns input for the CAGR numerator.
+
+    Returns:
+        The Pain Ratio, or NaN when the CAGR or Pain Index is undefined or
+        the Pain Index is zero.
+    """
+    growth_rate, drawdown = _drawdown_ratio_parts(
+        values,
+        dates,
+        kind=kind,
+        annualization=annualization,
+        cagr_basis=cagr_basis,
+        drawdown_baseline=drawdown_baseline,
+        compounded=compounded,
+    )
+    pain = _pain_from_drawdown(drawdown)
+    if np.isnan(growth_rate) or np.isnan(pain) or pain == 0.0:
+        return float("nan")
+    return float(growth_rate / pain)
+
+
+def sterling_ratio(
+    values: object,
+    dates: object | None = None,
+    *,
+    kind: Kind = "prices",
+    annualization: float = _DEFAULT_ANNUALIZATION,
+    cagr_basis: CagrBasis = "calendar",
+    drawdown_baseline: BaselinePolicy = "running_max",
+    compounded: bool = True,
+    largest_drawdowns: int = 3,
+    adjustment: float = 0.1,
+) -> float:
+    """Calculate the Sterling Ratio (CAGR over average largest drawdown).
+
+    The denominator is the mean depth of the ``largest_drawdowns`` deepest
+    drawdown episodes (peak to trough, an unrecovered final episode included)
+    plus a fixed ``adjustment`` (conventionally 10%). With
+    ``largest_drawdowns=1`` this is the Calmar-style ratio over the maximum
+    drawdown plus the adjustment.
+
+    Args:
+        values: Prices or simple returns.
+        dates: Dates, required for a calendar-basis CAGR.
+        kind: ``"prices"`` or ``"returns"``.
+        annualization: Periods per year for a periods-basis CAGR.
+        cagr_basis: ``"calendar"`` or ``"periods"``.
+        drawdown_baseline: Drawdown baseline policy.
+        compounded: Compound returns input for the CAGR numerator.
+        largest_drawdowns: Number of deepest episodes averaged; at least 1.
+        adjustment: Fixed amount added to the average drawdown depth.
+
+    Returns:
+        The Sterling Ratio, or NaN when the CAGR is undefined or the
+        denominator is zero.
+
+    Raises:
+        ValueError: If ``largest_drawdowns`` is not a positive integer or
+            ``adjustment`` is negative or non-finite.
+    """
+    if isinstance(largest_drawdowns, bool) or int(largest_drawdowns) != largest_drawdowns:
+        msg = "largest_drawdowns must be a positive integer"
+        raise ValueError(msg)
+    if largest_drawdowns < 1:
+        msg = "largest_drawdowns must be at least 1"
+        raise ValueError(msg)
+    if not np.isfinite(adjustment) or adjustment < 0.0:
+        msg = "adjustment must be finite and non-negative"
+        raise ValueError(msg)
+    growth_rate, drawdown = _drawdown_ratio_parts(
+        values,
+        dates,
+        kind=kind,
+        annualization=annualization,
+        cagr_basis=cagr_basis,
+        drawdown_baseline=drawdown_baseline,
+        compounded=compounded,
+    )
+    if np.isnan(growth_rate):
+        return float("nan")
+    troughs = _drawdown_troughs(drawdown)
+    average_largest = float(np.mean(np.abs(troughs[:largest_drawdowns]))) if troughs.size else 0.0
+    denominator = average_largest + float(adjustment)
+    if denominator == 0.0:
+        return float("nan")
+    return float(growth_rate / denominator)
+
+
+def burke_ratio(
+    values: object,
+    dates: object | None = None,
+    *,
+    kind: Kind = "prices",
+    annualization: float = _DEFAULT_ANNUALIZATION,
+    cagr_basis: CagrBasis = "calendar",
+    drawdown_baseline: BaselinePolicy = "running_max",
+    compounded: bool = True,
+    modified: bool = True,
+) -> float:
+    """Calculate the Burke Ratio (CAGR over the root sum of squared drawdowns).
+
+    With ``modified=True`` (the PerformanceAnalytics form) the denominator is
+    the root mean square drawdown, so the ratio does not shrink as the sample
+    grows; with ``modified=False`` it is the root of the sum of squared
+    pointwise drawdowns.
+
+    Args:
+        values: Prices or simple returns.
+        dates: Dates, required for a calendar-basis CAGR.
+        kind: ``"prices"`` or ``"returns"``.
+        annualization: Periods per year for a periods-basis CAGR.
+        cagr_basis: ``"calendar"`` or ``"periods"``.
+        drawdown_baseline: Drawdown baseline policy.
+        compounded: Compound returns input for the CAGR numerator.
+        modified: Divide by the root mean square drawdown instead of the
+            root of the sum of squared drawdowns.
+
+    Returns:
+        The Burke Ratio, or NaN when the CAGR is undefined or there is no
+        drawdown.
+    """
+    growth_rate, drawdown = _drawdown_ratio_parts(
+        values,
+        dates,
+        kind=kind,
+        annualization=annualization,
+        cagr_basis=cagr_basis,
+        drawdown_baseline=drawdown_baseline,
+        compounded=compounded,
+    )
+    if np.isnan(growth_rate):
+        return float("nan")
+    observed = drawdown[~np.isnan(drawdown)]
+    sum_squares = float(np.sum(observed**2))
+    if modified:
+        denominator = float(np.sqrt(sum_squares / observed.size))
+    else:
+        denominator = float(np.sqrt(sum_squares))
+    if denominator == 0.0 or np.isnan(denominator):
+        return float("nan")
+    return float(growth_rate / denominator)
+
+
+def kappa_ratio(
+    returns: object,
+    rf: float | object = 0.0,
+    *,
+    annualization: float = _DEFAULT_ANNUALIZATION,
+    order: float = 3.0,
+    annualize: bool = True,
+) -> float:
+    """Calculate the Kappa Ratio (mean excess return over a lower partial moment).
+
+    ``kappa = mean(excess) / LPM_order(excess) ** (1 / order)`` where
+    ``LPM_order`` averages ``max(-excess, 0) ** order`` over *all* observed
+    excess returns (periods at or above the risk-free rate contribute zero
+    but still count). Order 2 is the Sortino ratio, so
+    ``kappa_ratio(r, rf, annualization=a, order=2)`` equals
+    ``sortino(r, rf, annualization=a)``.
+
+    Args:
+        returns: Per-period simple returns.
+        rf: Annualized scalar risk-free rate or per-period return series.
+        annualization: Periods per year.
+        order: Lower-partial-moment order; must be positive and finite.
+        annualize: Multiply the ratio by ``sqrt(annualization)``, as in
+            :func:`sortino`. The Finance Toolkit / PerformanceAnalytics form
+            is per-period (``annualize=False``).
+
+    Returns:
+        The Kappa Ratio, or NaN when no excess return is observed or the
+        lower partial moment is zero.
+
+    Raises:
+        ValueError: If ``order`` is not positive and finite, or the
+            annualization factor is not positive.
+    """
+    _check_annualization(annualization)
+    exponent = float(order)
+    if not np.isfinite(exponent) or exponent <= 0.0:
+        msg = "order must be positive and finite"
+        raise ValueError(msg)
+    excess = excess_returns(returns, rf, annualization=annualization)
+    observed = excess[~np.isnan(excess)]
+    if observed.size == 0:
+        return float("nan")
+    downside = np.abs(np.minimum(observed, 0.0))
+    lower_moment = float(np.mean(downside**exponent))
+    if lower_moment == 0.0:
+        return float("nan")
+    ratio = float(observed.mean()) / float(lower_moment ** (1.0 / exponent))
+    return ratio * float(np.sqrt(annualization)) if annualize else ratio
 
 
 def serenity_index(returns: object, rf: float = 0.0) -> float:

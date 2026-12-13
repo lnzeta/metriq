@@ -23,6 +23,7 @@ type MsquaredReturnBasis = Literal["cagr", "mean"]
 _DEFAULT_ANNUALIZATION = 252.0
 _MIN_OBSERVATIONS = 2
 _MIN_FRAGILITY_OBSERVATIONS = 3
+_MIN_REGRESSION_OBSERVATIONS = 3
 _ALPHA_BASES = frozenset({"geometric", "arithmetic"})
 
 
@@ -776,3 +777,246 @@ def beta_fragility_heuristic(returns: object, benchmark: object) -> float:
         + end_weight * sorted_returns[end]
         - sorted_returns[mid]
     )
+
+
+@dataclass(frozen=True, slots=True)
+class RiskDecomposition:
+    """Systematic, specific (residual), and total annualized risk."""
+
+    systematic_risk: float
+    specific_risk: float
+    total_risk: float
+
+
+def _risk_decomposition_pair(
+    returns: FloatArray,
+    benchmark: FloatArray,
+    *,
+    risk_free: float,
+    annualization: float,
+) -> RiskDecomposition:
+    """Calculate the risk decomposition from already paired samples."""
+    missing = RiskDecomposition(float("nan"), float("nan"), float("nan"))
+    if returns.size < _MIN_REGRESSION_OBSERVATIONS:
+        return missing
+    excess_returns = returns - risk_free
+    excess_benchmark = benchmark - risk_free
+    benchmark_variance = float(np.var(excess_benchmark, ddof=1))
+    if not benchmark_variance > 0.0:
+        return missing
+    benchmark_centered = excess_benchmark - float(excess_benchmark.mean())
+    returns_centered = excess_returns - float(excess_returns.mean())
+    covariance = float(np.dot(benchmark_centered, returns_centered) / (returns.size - 1))
+    beta = covariance / benchmark_variance
+    if not np.isfinite(beta):
+        return missing
+    residuals = excess_returns - beta * excess_benchmark
+    scale = float(np.sqrt(annualization))
+    systematic = beta * float(np.sqrt(benchmark_variance)) * scale
+    specific = float(np.std(residuals, ddof=1)) * scale
+    total = float(np.hypot(systematic, specific))
+    if not (np.isfinite(systematic) and np.isfinite(specific) and np.isfinite(total)):
+        return missing
+    return RiskDecomposition(float(systematic), float(specific), float(total))
+
+
+def risk_decomposition(
+    returns: object,
+    benchmark: object,
+    *,
+    risk_free: float = 0.0,
+    annualization: float = _DEFAULT_ANNUALIZATION,
+) -> RiskDecomposition:
+    """Calculate systematic, specific, and total annualized risk.
+
+    Systematic risk is ``beta * sd(benchmark excess returns)`` and specific
+    (residual) risk is the sample standard deviation of the single-factor
+    regression residuals, both scaled by ``sqrt(annualization)``; total risk
+    is the root sum of squares, so ``total**2 = systematic**2 + specific**2``.
+
+    Args:
+        returns: Per-period simple returns.
+        benchmark: Aligned benchmark returns.
+        risk_free: Per-period risk-free return subtracted from both series.
+        annualization: Periods per year used to annualize the risks.
+
+    Returns:
+        A :class:`RiskDecomposition`; all-NaN with fewer than three paired
+        observations or a benchmark without variation.
+
+    Raises:
+        ValueError: If the inputs have different lengths or the annualization
+            factor is not positive.
+    """
+    _check_annualization(annualization)
+    left, right = _paired_samples(returns, benchmark)
+    return _risk_decomposition_pair(left, right, risk_free=risk_free, annualization=annualization)
+
+
+def appraisal_ratio(
+    returns: object,
+    benchmark: object,
+    *,
+    risk_free: float = 0.0,
+    annualization: float = _DEFAULT_ANNUALIZATION,
+) -> float:
+    """Calculate the Appraisal Ratio (annualized alpha over specific risk).
+
+    The numerator is the annualized arithmetic alpha of
+    :func:`alpha_beta` with ``alpha_basis="arithmetic"``; the denominator is
+    the annualized specific (residual) risk from :func:`risk_decomposition`.
+    The ratio is therefore the arithmetic-alpha form annualized by
+    ``sqrt(annualization)`` relative to the per-period
+    ``alpha / residual sd``.
+
+    Args:
+        returns: Per-period simple returns.
+        benchmark: Aligned benchmark returns.
+        risk_free: Per-period risk-free return subtracted from both series.
+        annualization: Periods per year used to annualize alpha and risk.
+
+    Returns:
+        The Appraisal Ratio, or NaN with fewer than three paired
+        observations, an undefined beta, or zero specific risk.
+
+    Raises:
+        ValueError: If the inputs have different lengths or the annualization
+            factor is not positive.
+    """
+    _check_annualization(annualization)
+    left, right = _paired_samples(returns, benchmark)
+    if left.size < _MIN_REGRESSION_OBSERVATIONS:
+        return float("nan")
+    alpha, beta = _alpha_beta_pair(
+        left,
+        right,
+        risk_free=risk_free,
+        annualization=annualization,
+        ddof=1,
+        alpha_basis="arithmetic",
+    )
+    if np.isnan(alpha) or np.isnan(beta):
+        return float("nan")
+    specific = _risk_decomposition_pair(
+        left, right, risk_free=risk_free, annualization=annualization
+    ).specific_risk
+    if np.isnan(specific) or specific == 0.0:
+        return float("nan")
+    return float(alpha / specific)
+
+
+def bull_beta(
+    returns: object,
+    benchmark: object,
+    *,
+    risk_free: float = 0.0,
+    annualization: float = _DEFAULT_ANNUALIZATION,
+    ddof: int = 0,
+    alpha_basis: str = "geometric",
+) -> float:
+    """Calculate beta over bull (non-negative benchmark) periods.
+
+    This is the beta leg of :func:`up_alpha_beta`, under the same regime
+    definition: periods whose benchmark return is non-negative.
+
+    Args:
+        returns: Per-period simple returns.
+        benchmark: Aligned benchmark returns.
+        risk_free: Per-period risk-free return subtracted from both series.
+        annualization: Periods per year used to annualize alpha.
+        ddof: Delta degrees of freedom for the covariance and variance.
+        alpha_basis: ``"geometric"`` or ``"arithmetic"`` compounding.
+
+    Returns:
+        The bull-market beta, or NaN when undefined.
+    """
+    return up_alpha_beta(
+        returns,
+        benchmark,
+        risk_free=risk_free,
+        annualization=annualization,
+        ddof=ddof,
+        alpha_basis=alpha_basis,
+    )[1]
+
+
+def bear_beta(
+    returns: object,
+    benchmark: object,
+    *,
+    risk_free: float = 0.0,
+    annualization: float = _DEFAULT_ANNUALIZATION,
+    ddof: int = 0,
+    alpha_basis: str = "geometric",
+) -> float:
+    """Calculate beta over bear (negative benchmark) periods.
+
+    This is the beta leg of :func:`down_alpha_beta`, under the same regime
+    definition: periods whose benchmark return is negative.
+
+    Args:
+        returns: Per-period simple returns.
+        benchmark: Aligned benchmark returns.
+        risk_free: Per-period risk-free return subtracted from both series.
+        annualization: Periods per year used to annualize alpha.
+        ddof: Delta degrees of freedom for the covariance and variance.
+        alpha_basis: ``"geometric"`` or ``"arithmetic"`` compounding.
+
+    Returns:
+        The bear-market beta, or NaN when undefined.
+    """
+    return down_alpha_beta(
+        returns,
+        benchmark,
+        risk_free=risk_free,
+        annualization=annualization,
+        ddof=ddof,
+        alpha_basis=alpha_basis,
+    )[1]
+
+
+def timing_ratio(
+    returns: object,
+    benchmark: object,
+    *,
+    risk_free: float = 0.0,
+    annualization: float = _DEFAULT_ANNUALIZATION,
+    ddof: int = 0,
+    alpha_basis: str = "geometric",
+) -> float:
+    """Calculate the Timing Ratio (bull beta over bear beta).
+
+    Above 1, the series moved more with the benchmark in non-negative
+    benchmark periods than in negative ones.
+
+    Args:
+        returns: Per-period simple returns.
+        benchmark: Aligned benchmark returns.
+        risk_free: Per-period risk-free return subtracted from both series.
+        annualization: Periods per year used to annualize alpha.
+        ddof: Delta degrees of freedom for the covariance and variance.
+        alpha_basis: ``"geometric"`` or ``"arithmetic"`` compounding.
+
+    Returns:
+        The Timing Ratio, or NaN when either beta is undefined or the bear
+        beta is zero.
+    """
+    bull = bull_beta(
+        returns,
+        benchmark,
+        risk_free=risk_free,
+        annualization=annualization,
+        ddof=ddof,
+        alpha_basis=alpha_basis,
+    )
+    bear = bear_beta(
+        returns,
+        benchmark,
+        risk_free=risk_free,
+        annualization=annualization,
+        ddof=ddof,
+        alpha_basis=alpha_basis,
+    )
+    if np.isnan(bull) or np.isnan(bear) or bear == 0.0:
+        return float("nan")
+    return float(bull / bear)

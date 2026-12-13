@@ -666,6 +666,67 @@ class Metrics:
 
         return ulcer_index(self)
 
+    def pain_index(self) -> float:
+        """Return the Pain Index (mean absolute drawdown)."""
+        from metriq.api.functions import pain_index  # noqa: PLC0415
+
+        return pain_index(self)
+
+    def pain_ratio(
+        self,
+        *,
+        cagr_basis: CagrBasis = "calendar",
+        drawdown_baseline: BaselinePolicy = "running_max",
+    ) -> float:
+        """Return the Pain Ratio (CAGR divided by the Pain Index)."""
+        from metriq.api.functions import pain_ratio  # noqa: PLC0415
+
+        return pain_ratio(self, cagr_basis=cagr_basis, drawdown_baseline=drawdown_baseline)
+
+    def sterling_ratio(
+        self,
+        *,
+        cagr_basis: CagrBasis = "calendar",
+        drawdown_baseline: BaselinePolicy = "running_max",
+        largest_drawdowns: int = 3,
+        adjustment: float = 0.1,
+    ) -> float:
+        """Return the Sterling Ratio."""
+        from metriq.api.functions import sterling_ratio  # noqa: PLC0415
+
+        return sterling_ratio(
+            self,
+            cagr_basis=cagr_basis,
+            drawdown_baseline=drawdown_baseline,
+            largest_drawdowns=largest_drawdowns,
+            adjustment=adjustment,
+        )
+
+    def burke_ratio(
+        self,
+        *,
+        cagr_basis: CagrBasis = "calendar",
+        drawdown_baseline: BaselinePolicy = "running_max",
+        modified: bool = True,
+    ) -> float:
+        """Return the (modified by default) Burke Ratio."""
+        from metriq.api.functions import burke_ratio  # noqa: PLC0415
+
+        return burke_ratio(
+            self,
+            cagr_basis=cagr_basis,
+            drawdown_baseline=drawdown_baseline,
+            modified=modified,
+        )
+
+    def kappa_ratio(
+        self, rf: float | object | None = None, *, order: float = 3.0, annualize: bool = True
+    ) -> float:
+        """Return the Kappa Ratio (order 2 is the Sortino ratio)."""
+        from metriq.api.functions import kappa_ratio  # noqa: PLC0415
+
+        return kappa_ratio(self, rf=rf, order=order, annualize=annualize)
+
     def serenity_index(self, rf: float | object | None = None) -> float:
         """Return the Serenity Index."""
         from metriq.api.functions import serenity_index  # noqa: PLC0415

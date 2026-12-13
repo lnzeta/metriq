@@ -6,6 +6,8 @@ import numpy as np
 import pytest
 
 import metriq as mq
+from metriq.core import benchmark as core_benchmark
+from metriq.core import metrics as core_metrics
 
 pytestmark = pytest.mark.unit
 
@@ -340,3 +342,57 @@ def test_drawdown_duration_api() -> None:
     rising = np.array([0.01, 0.01, 0.01])
     rising_prepared = mq.metrics(rising, dates=_dates(rising.size), kind="returns")
     assert rising_prepared.drawdown().duration() is None
+
+
+def test_drawdown_ratio_and_kappa_api() -> None:
+    """Pain/Sterling/Burke/Kappa methods delegate to core with prepared facts."""
+    prices = np.array([100.0, 90.0, 50.0, 110.0, 105.0, 200.0])
+    prepared = mq.metrics(prices, dates=_dates(prices.size), kind="prices")
+
+    assert prepared.pain_index() == pytest.approx(core_metrics.pain_index(prepared.returns()))
+    assert prepared.pain_ratio() == pytest.approx(
+        core_metrics.pain_ratio(
+            prepared.values,
+            prepared.dates,
+            kind="prices",
+            annualization=prepared.annualization,
+        )
+    )
+    # One deepest episode plus zero adjustment is CAGR over the max drawdown.
+    sterling = prepared.sterling_ratio(largest_drawdowns=1, adjustment=0.0)
+    assert sterling == pytest.approx(prepared.cagr() / abs(prepared.max_drawdown()))
+    assert prepared.burke_ratio() == pytest.approx(
+        core_metrics.burke_ratio(
+            prepared.values,
+            prepared.dates,
+            kind="prices",
+            annualization=prepared.annualization,
+        )
+    )
+    assert prepared.kappa_ratio(order=2.0) == pytest.approx(prepared.sortino())
+    assert np.isfinite(prepared.kappa_ratio())
+
+
+def test_benchmark_p1_api() -> None:
+    """Appraisal, decomposition, and bull/bear delegate to core benchmark."""
+    bench = np.array([0.01, -0.01, 0.02, -0.02, 0.005, -0.005, 0.015, -0.015])
+    resid = np.array([0.001, -0.001, 0.0005, -0.0005, 0.0, 0.0002, -0.0002, 0.0])
+    asset = 0.001 + 1.5 * bench + resid
+    dates = _dates(asset.size)
+    prepared = mq.metrics(asset, dates=dates, kind="returns")
+    comparison = prepared.compare(mq.metrics(bench, dates=dates, kind="returns"))
+
+    assert comparison.appraisal_ratio() == pytest.approx(
+        core_benchmark.appraisal_ratio(asset, bench)
+    )
+    decomposition = comparison.risk_decomposition()
+    assert isinstance(decomposition, mq.RiskDecomposition)
+    assert decomposition == core_benchmark.risk_decomposition(asset, bench)
+    assert comparison.systematic_risk() == pytest.approx(decomposition.systematic_risk)
+    assert comparison.specific_risk() == pytest.approx(decomposition.specific_risk)
+    assert comparison.total_risk() == pytest.approx(decomposition.total_risk)
+    assert comparison.bull_beta() == pytest.approx(comparison.up_alpha_beta()[1])
+    assert comparison.bear_beta() == pytest.approx(comparison.down_alpha_beta()[1])
+    assert comparison.timing_ratio() == pytest.approx(
+        comparison.bull_beta() / comparison.bear_beta()
+    )

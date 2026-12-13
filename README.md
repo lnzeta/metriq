@@ -88,7 +88,11 @@ days). A pandas `Series` with a timezone-naive `DatetimeIndex` is accepted at
 the factory; pandas is used only when the caller has already imported it.
 `mq.batch` returns a `BatchMetrics` dataclass containing numpy arrays for an
 `(n_series, n_obs)` matrix (plus `annualization` and `kind`) instead of
-per-series pandas objects.
+per-series pandas objects. Batch is a deliberately small subset of the scalar
+namespace — `total_return`, `cagr`, `mean`, `volatility`, `sharpe`, `sortino`,
+`max_drawdown`, `calmar`, `best`, `worst`, `win_rate`, `profit_factor`, `skew`,
+and `kurtosis` — enforced by a field-list test; do not assume batch parity
+with the scalar metrics.
 
 Extended metrics:
 
@@ -104,6 +108,11 @@ metrics.mad()
 metrics.entropic_risk()
 metrics.first_lower_partial_moment()
 metrics.fourth_lower_partial_moment()
+metrics.pain_index()
+metrics.pain_ratio()
+metrics.sterling_ratio()
+metrics.burke_ratio()
+metrics.kappa_ratio()  # order=3 by default; order=2 is the Sortino ratio
 
 # `benchmark_returns`, `trial_sharpe_ratios`, and `other` below are assumed to
 # be prepared/aligned inputs; use longer samples for rolling metrics.
@@ -131,6 +140,14 @@ comparison.m_squared()
 comparison.m_squared(excess=True)
 comparison.m_squared(sortino=True)
 comparison.m_squared(return_basis="mean")
+comparison.appraisal_ratio()
+comparison.risk_decomposition()  # systematic / specific / total annualized risk
+comparison.systematic_risk()
+comparison.specific_risk()
+comparison.total_risk()
+comparison.bull_beta()  # beta in non-negative benchmark periods
+comparison.bear_beta()  # beta in negative benchmark periods
+comparison.timing_ratio()  # bull_beta / bear_beta
 
 metrics.rolling_sharpe(60)
 metrics.rolling_sortino(60)

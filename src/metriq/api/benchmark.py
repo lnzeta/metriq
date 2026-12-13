@@ -13,7 +13,7 @@ from metriq.core import periods as core_periods
 
 if TYPE_CHECKING:
     from metriq.api.metrics import Metrics
-    from metriq.core.benchmark import BattingAverage
+    from metriq.core.benchmark import BattingAverage, RiskDecomposition
     from metriq.core.types import FloatArray
 
 
@@ -147,6 +147,63 @@ class BenchmarkMetrics:
     def beta_fragility_heuristic(self) -> float:
         """Return the beta-fragility heuristic."""
         return core_benchmark.beta_fragility_heuristic(self._values, self._benchmark_values)
+
+    def appraisal_ratio(self) -> float:
+        """Return the Appraisal Ratio (annualized arithmetic alpha over specific risk)."""
+        return core_benchmark.appraisal_ratio(
+            self._values,
+            self._benchmark_values,
+            risk_free=_scalar_rf(self.prepared),
+            annualization=self.prepared.annualization,
+        )
+
+    def risk_decomposition(self) -> RiskDecomposition:
+        """Return systematic, specific, and total annualized risk."""
+        return core_benchmark.risk_decomposition(
+            self._values,
+            self._benchmark_values,
+            risk_free=_scalar_rf(self.prepared),
+            annualization=self.prepared.annualization,
+        )
+
+    def systematic_risk(self) -> float:
+        """Return the annualized systematic risk."""
+        return self.risk_decomposition().systematic_risk
+
+    def specific_risk(self) -> float:
+        """Return the annualized specific (residual) risk."""
+        return self.risk_decomposition().specific_risk
+
+    def total_risk(self) -> float:
+        """Return the annualized total risk."""
+        return self.risk_decomposition().total_risk
+
+    def bull_beta(self) -> float:
+        """Return beta in non-negative benchmark periods."""
+        return core_benchmark.bull_beta(
+            self._values,
+            self._benchmark_values,
+            risk_free=_scalar_rf(self.prepared),
+            annualization=self.prepared.annualization,
+        )
+
+    def bear_beta(self) -> float:
+        """Return beta in negative benchmark periods."""
+        return core_benchmark.bear_beta(
+            self._values,
+            self._benchmark_values,
+            risk_free=_scalar_rf(self.prepared),
+            annualization=self.prepared.annualization,
+        )
+
+    def timing_ratio(self) -> float:
+        """Return the bull-to-bear beta Timing Ratio."""
+        return core_benchmark.timing_ratio(
+            self._values,
+            self._benchmark_values,
+            risk_free=_scalar_rf(self.prepared),
+            annualization=self.prepared.annualization,
+        )
 
     def capture(self, **options: Any) -> float:
         """Return the annualized capture ratio."""
