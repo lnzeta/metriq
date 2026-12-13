@@ -32,6 +32,7 @@ from metriq.core.types import (
 if TYPE_CHECKING:
     from metriq.api.metrics import Metrics
     from metriq.core.dates import Frequency
+    from metriq.core.periods import LookbackMode, NanPolicy
     from metriq.core.types import FloatArray
 
 _DEFAULT_ANNUALIZATION = 252.0
@@ -1960,6 +1961,135 @@ def consecutive_losses(
     """Return the longest run of strictly negative returns."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
     return float(core_metrics.consecutive_losses(prepared.returns()))
+
+
+def _freeze_period_series(series: core_periods.PeriodSeries) -> core_periods.PeriodSeries:
+    """Freeze a period series' arrays before returning it to callers."""
+    series.values.setflags(write=False)
+    series.dates.setflags(write=False)
+    series.codes.setflags(write=False)
+    return series
+
+
+def period_returns(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    freq: Frequency = "month",
+    compounded: bool = True,
+    nan_policy: NanPolicy = "skip",
+    drop_first: bool = False,
+) -> core_periods.PeriodSeries:
+    """Return calendar-period aggregated returns sampled at period ends."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    return _freeze_period_series(
+        core_periods.grouped_returns(
+            prepared.returns(),
+            prepared.dates,
+            freq,
+            compounded=compounded,
+            nan_policy=nan_policy,
+            drop_first=drop_first,
+        )
+    )
+
+
+def monthly_returns(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    compounded: bool = True,
+    nan_policy: NanPolicy = "skip",
+    drop_first: bool = False,
+) -> core_periods.PeriodSeries:
+    """Return calendar-month aggregated returns sampled at month ends."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    return _freeze_period_series(
+        core_periods.monthly_returns(
+            prepared.returns(),
+            prepared.dates,
+            compounded=compounded,
+            nan_policy=nan_policy,
+            drop_first=drop_first,
+        )
+    )
+
+
+def yearly_returns(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    compounded: bool = True,
+    nan_policy: NanPolicy = "skip",
+    drop_first: bool = False,
+) -> core_periods.PeriodSeries:
+    """Return calendar-year aggregated returns sampled at year ends."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    return _freeze_period_series(
+        core_periods.yearly_returns(
+            prepared.returns(),
+            prepared.dates,
+            compounded=compounded,
+            nan_policy=nan_policy,
+            drop_first=drop_first,
+        )
+    )
+
+
+def return_table(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    compounded: bool = True,
+    nan_policy: NanPolicy = "skip",
+) -> core_periods.ReturnTable:
+    """Return the year-by-month return table with YTD totals."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    table = core_periods.return_table(
+        prepared.returns(),
+        prepared.dates,
+        compounded=compounded,
+        nan_policy=nan_policy,
+    )
+    table.years.setflags(write=False)
+    table.months.setflags(write=False)
+    table.ytd.setflags(write=False)
+    return table
+
+
+def lookback_returns(
+    data: object,
+    dates: object | None = None,
+    *,
+    kind: str = "auto",
+    annualization: float | None = None,
+    name: str | None = None,
+    months: tuple[int, ...] = (1, 3, 6, 12),
+    mode: LookbackMode = "calendar",
+) -> core_periods.LookbackReturns:
+    """Return trailing lookback returns over the given month lengths."""
+    prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    result = core_periods.lookback_returns(
+        prepared.prices(),
+        prepared.dates,
+        months=months,
+        mode=mode,
+        annualization=prepared.annualization,
+    )
+    result.values.setflags(write=False)
+    return result
 
 
 def drawdown(

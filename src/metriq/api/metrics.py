@@ -48,6 +48,13 @@ if TYPE_CHECKING:
         ZeroLoss,
         ZeroRisk,
     )
+    from metriq.core.periods import (
+        LookbackMode,
+        LookbackReturns,
+        NanPolicy,
+        PeriodSeries,
+        ReturnTable,
+    )
 
 type RfValue = float | FloatArray
 
@@ -382,6 +389,81 @@ class Metrics:
         )
         self._cache[key] = computed
         return computed
+
+    def period_returns(
+        self,
+        freq: Frequency = "month",
+        *,
+        compounded: bool = True,
+        nan_policy: NanPolicy = "skip",
+        drop_first: bool = False,
+    ) -> PeriodSeries:
+        """Return calendar-period aggregated returns sampled at period ends."""
+        from metriq.api.functions import period_returns  # noqa: PLC0415
+
+        return period_returns(
+            self,
+            freq=freq,
+            compounded=compounded,
+            nan_policy=nan_policy,
+            drop_first=drop_first,
+        )
+
+    def monthly_returns(
+        self,
+        *,
+        compounded: bool = True,
+        nan_policy: NanPolicy = "skip",
+        drop_first: bool = False,
+    ) -> PeriodSeries:
+        """Return calendar-month aggregated returns sampled at month ends."""
+        from metriq.api.functions import monthly_returns  # noqa: PLC0415
+
+        return monthly_returns(
+            self,
+            compounded=compounded,
+            nan_policy=nan_policy,
+            drop_first=drop_first,
+        )
+
+    def yearly_returns(
+        self,
+        *,
+        compounded: bool = True,
+        nan_policy: NanPolicy = "skip",
+        drop_first: bool = False,
+    ) -> PeriodSeries:
+        """Return calendar-year aggregated returns sampled at year ends."""
+        from metriq.api.functions import yearly_returns  # noqa: PLC0415
+
+        return yearly_returns(
+            self,
+            compounded=compounded,
+            nan_policy=nan_policy,
+            drop_first=drop_first,
+        )
+
+    def return_table(
+        self,
+        *,
+        compounded: bool = True,
+        nan_policy: NanPolicy = "skip",
+    ) -> ReturnTable:
+        """Return the year-by-month return table with YTD totals."""
+        from metriq.api.functions import return_table  # noqa: PLC0415
+
+        return return_table(self, compounded=compounded, nan_policy=nan_policy)
+
+    def lookback_returns(
+        self,
+        months: tuple[int, ...] = (1, 3, 6, 12),
+        *,
+        mode: LookbackMode = "calendar",
+    ) -> LookbackReturns:
+        """Return trailing lookback returns over the given month lengths."""
+        from metriq.api.functions import lookback_returns  # noqa: PLC0415
+
+        return lookback_returns(self, months=months, mode=mode)
 
     def downside_risk(
         self,

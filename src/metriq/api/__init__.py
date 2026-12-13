@@ -19,6 +19,7 @@ from metriq.core.inference import (
     SharpeConfidenceInterval,
     SharpeDifferenceTest,
 )
+from metriq.core.periods import LookbackReturns, PeriodSeries, ReturnTable
 
 __all__ = [
     "BatchMetrics",
@@ -29,9 +30,12 @@ __all__ = [
     "DrawdownDuration",
     "DrawdownEpisodes",
     "DrawdownSummary",
+    "LookbackReturns",
     "Metrics",
     "MetricsResult",
     "MinimumTrackRecordLength",
+    "PeriodSeries",
+    "ReturnTable",
     "RiskDecomposition",
     "SharpeConfidenceInterval",
     "SharpeDifferenceTest",

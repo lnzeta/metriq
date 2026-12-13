@@ -9,6 +9,7 @@ import metriq as mq
 from metriq.api import functions as api_functions
 from metriq.core import benchmark as core_benchmark
 from metriq.core import metrics as core_metrics
+from metriq.core import periods as core_periods
 from metriq.core import rolling as core_rolling
 
 pytestmark = pytest.mark.unit
@@ -505,6 +506,41 @@ def test_array_rf_compute_sweep_completes() -> None:
     assert set(result) == expected_keys
     for name in ("recovery_factor", "serenity_index", "ulcer_performance_index"):
         assert result[name] == pytest.approx(getattr(scalar, name)(), rel=1e-9, abs=1e-12)
+
+
+def test_official_period_returns_family() -> None:
+    """Official period-return methods mirror the core period primitives."""
+    returns = _returns()
+    dates = _dates(returns.size)
+    prepared = mq.metrics(returns, dates=dates, kind="returns")
+
+    monthly = prepared.monthly_returns()
+    expected_monthly = core_periods.monthly_returns(returns, dates)
+    np.testing.assert_allclose(monthly.values, expected_monthly.values, equal_nan=True)
+    assert not monthly.values.flags.writeable
+
+    quarterly = prepared.period_returns("quarter")
+    expected_quarterly = core_periods.grouped_returns(returns, dates, "quarter")
+    np.testing.assert_allclose(quarterly.values, expected_quarterly.values, equal_nan=True)
+
+    yearly = prepared.yearly_returns(compounded=False)
+    expected_yearly = core_periods.yearly_returns(returns, dates, compounded=False)
+    np.testing.assert_allclose(yearly.values, expected_yearly.values, equal_nan=True)
+
+    table = prepared.return_table()
+    expected_table = core_periods.return_table(returns, dates)
+    np.testing.assert_allclose(table.months, expected_table.months, equal_nan=True)
+    np.testing.assert_allclose(table.ytd, expected_table.ytd, equal_nan=True)
+    assert not table.months.flags.writeable
+
+    lookback = prepared.lookback_returns()
+    prices = np.cumprod(1.0 + returns) * 100.0
+    expected_lookback = core_periods.lookback_returns(prices, dates)
+    np.testing.assert_allclose(lookback.values, expected_lookback.values, equal_nan=True)
+    assert lookback.labels == expected_lookback.labels
+    assert not lookback.values.flags.writeable
+
+    assert api_functions.period_returns(prepared, freq="year").values.shape == yearly.values.shape
 
 
 def test_benchmark_rolling_matches_functions_layer() -> None:
