@@ -261,6 +261,15 @@ def test_window_returns_and_cagr() -> None:
     expected = annualized_total(np.prod(1.0 + values[3:]) - 1.0, 2.0 / 252.0)
     assert window_cagr(values, dates, months=2, annualization=252) == pytest.approx(expected)
     assert np.isnan(window_cagr([], np.array([], dtype="datetime64[D]"), months=1))
+
+
+def test_window_return_rejects_bool_months() -> None:
+    """Boolean month counts are TypeErrors, not one-month windows."""
+    values = np.array([0.01, 0.02])
+    dates = np.array(["2024-01-31", "2024-02-29"], dtype="datetime64[D]")
+    truthy = True
+    with pytest.raises(TypeError, match="months must be an integer"):
+        window_return(values, dates, months=cast("int", truthy))
     with pytest.raises(ValueError, match="exactly one"):
         window_return(values, dates)
     with pytest.raises(ValueError, match="exactly one"):

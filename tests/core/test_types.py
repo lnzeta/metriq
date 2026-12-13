@@ -16,6 +16,7 @@ from metriq.core.types import (
     as_float64_1d,
     as_float64_2d,
     as_kind,
+    as_scalar_float,
     detect_kind,
 )
 
@@ -283,3 +284,30 @@ def test_detect_kind_rejects_invalid_samples() -> None:
         detect_kind(["1", "2"])
     with pytest.raises(ValueError, match="must be 1D or 2D"):
         detect_kind(np.ones((1, 1, 1)))
+
+
+def test_masked_arrays_rejected_everywhere() -> None:
+    """MaskedArray inputs raise TypeError instead of unmasking silently."""
+    masked_1d = np.ma.masked_array([1.0, 2.0], mask=[True, False])
+    masked_2d = np.ma.masked_array([[1.0, 2.0]], mask=[[True, False]])
+    masked_dates = np.ma.masked_array(
+        np.array(["2024-01-01", "2024-01-02"], dtype="datetime64[D]"), mask=[True, False]
+    )
+    with pytest.raises(TypeError, match="MaskedArray"):
+        as_float64_1d(masked_1d)
+    with pytest.raises(TypeError, match="MaskedArray"):
+        as_float64_2d(masked_2d)
+    with pytest.raises(TypeError, match="MaskedArray"):
+        as_datetime64_ns(masked_dates)
+    with pytest.raises(TypeError, match="MaskedArray"):
+        detect_kind(masked_1d)
+    with pytest.raises(TypeError, match="MaskedArray"):
+        as_scalar_float(np.ma.masked_array(0.05), name="rf")
+
+
+def test_datetime_overflow_is_value_error() -> None:
+    """Out-of-range conversions raise ValueError naming the ns range."""
+    with pytest.raises(ValueError, match="out of range"):
+        as_datetime64_ns(np.array(["3000-01-01"], dtype="datetime64[D]"))
+    with pytest.raises(ValueError, match="out of range"):
+        as_datetime64_ns(np.array([2**63], dtype=np.uint64))

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib
+from typing import cast
 
 import numpy as np
 import pandas as pd
@@ -307,6 +308,43 @@ def test_functions_validate_and_honour_instance_overrides(prepared: mq.Metrics) 
         internal_functions.sharpe(prepared, kind=other_kind)
     with pytest.raises(ValueError, match="kind must be"):
         internal_functions.sharpe(prepared, kind="bogus")
+
+
+def test_functions_reject_tz_aware_dates(prepared: mq.Metrics) -> None:
+    """Timezone-aware supplied dates are rejected before normalization."""
+    tz_dates = pd.date_range("2024-01-01", periods=prepared.n_obs, tz="UTC")
+    with pytest.raises(ValueError, match="timezone-naive"):
+        internal_functions.sharpe(prepared, dates=tz_dates)
+
+
+def test_rolling_capture_wrappers_direct(prepared: mq.Metrics) -> None:
+    """Functions-layer capture wrappers compute trailing values directly."""
+    raw = np.linspace(0.0, 0.01, prepared.n_obs)
+    for name in ("rolling_up_capture", "rolling_down_capture", "rolling_up_down_capture"):
+        result = getattr(internal_functions, name)(prepared, raw, 3)
+        # Alignment drops the leading NaN return and zero-benchmark head.
+        assert result.shape == (prepared.n_obs - 2,)
+
+
+def test_aggregate_rf_rejects_wrong_length(prepared: mq.Metrics) -> None:
+    """A series rf override must align with the prepared series length."""
+    with pytest.raises(ValueError, match="rf length"):
+        internal_functions.recovery_factor(prepared, rf=np.array([0.01, 0.02]))
+
+
+def test_aggregate_rf_length_guard(prepared: mq.Metrics) -> None:
+    """The aggregate helper itself rejects misaligned series inputs."""
+    with pytest.raises(ValueError, match="rf length"):
+        internal_functions._aggregate_rf(prepared, np.array([0.01, 0.02]))
+
+
+def test_rolling_alpha_beta_rejects_array_rf_override(prepared: mq.Metrics) -> None:
+    """Array rf overrides for rolling alpha are scalar-only TypeErrors."""
+    raw = np.linspace(0.0, 0.01, prepared.n_obs)
+    with pytest.raises(TypeError, match="scalar risk-free"):
+        internal_functions.rolling_alpha_beta(
+            prepared, raw, 3, risk_free=cast("float", np.array([0.01]))
+        )
 
 
 def test_internal_resolver_reraises_unrelated_benchmark_errors(prepared: mq.Metrics) -> None:

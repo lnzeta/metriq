@@ -358,7 +358,7 @@ def _scaled_evar(
     lower_value, lower_gradient, _lower_curvature = _evar_objective(
         lower, losses, log_weights, log_tail
     )
-    if lower_gradient >= 0.0:
+    if lower_gradient >= 0.0:  # pragma: no cover - bracket invariant: gradient(lower) < 0
         return lower_value
     return _evar_stationary(lower, upper, losses, log_weights, log_tail)
 

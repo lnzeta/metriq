@@ -553,6 +553,7 @@ def test_inference_methods_honour_object_rf() -> None:
     and ignored the configured ``Metrics.rf``.
     """
     returns = np.random.default_rng(3).normal(0.002, 0.01, 300)
+    benchmark = _benchmark()
     dates = _dates(returns.size)
     prepared = mq.metrics(returns, dates=dates, kind="returns", rf=0.05)
     plain = mq.metrics(returns, dates=dates, kind="returns")
@@ -576,3 +577,7 @@ def test_inference_methods_honour_object_rf() -> None:
     assert prepared.deflated_sharpe_ratio(trials) == pytest.approx(
         prepared.deflated_sharpe_ratio(trials, risk_free_rate=0.05)
     )
+    with pytest.raises(TypeError, match="scalar risk-free"):
+        prepared.compare(mq.metrics(benchmark, dates=dates, kind="returns")).rolling_alpha(
+            60, risk_free=np.array([0.01])
+        )

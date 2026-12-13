@@ -317,6 +317,18 @@ def test_sharpe_confidence_interval_rejects_bool_lags() -> None:
         sharpe_confidence_interval(RETURNS, method="hac", n_lags=cast("int", truthy))
 
 
+def test_sharpe_confidence_interval_rejects_text_lags() -> None:
+    """Text lag counts are ValueErrors from the shared validator."""
+    with pytest.raises(ValueError, match="n_lags must be a non-negative integer"):
+        sharpe_confidence_interval(RETURNS, method="hac", n_lags=cast("int", "3"))
+
+
+def test_sharpe_confidence_interval_constant_returns_undefined() -> None:
+    """Zero-variance samples yield an undefined (NaN) HAC interval."""
+    result = sharpe_confidence_interval(np.full(50, 0.01), method="hac")
+    assert np.isnan(result.sr_an)
+
+
 def test_result_bundles_are_frozen() -> None:
     """The result bundles are immutable value objects."""
     result = sharpe_confidence_interval(RETURNS)

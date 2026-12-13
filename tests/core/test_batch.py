@@ -344,6 +344,18 @@ def test_numba_rows_match_numpy(monkeypatch: pytest.MonkeyPatch) -> None:
             )
 
 
+def test_row_helpers_default_count_and_backend_cache(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Helpers derive counts when not supplied; the backend imports once."""
+    values = np.array([[1.0, 2.0, np.nan], [3.0, 3.0, 3.0]])
+    mask = ~np.isnan(values)
+    np.testing.assert_allclose(batch_core._row_mean(values, mask), [1.5, 3.0])
+    np.testing.assert_allclose(batch_core._row_extreme(values, mask, maximum=True), [2.0, 3.0])
+    monkeypatch.delitem(batch_core._NUMBA_STATE, "backend", raising=False)
+    first = batch_core._numba_backend()
+    second = batch_core._numba_backend()
+    assert first is second
+
+
 def test_numba_backend_missing_falls_back(monkeypatch: pytest.MonkeyPatch) -> None:
     """An unavailable numba install disables the optional kernel."""
     monkeypatch.delitem(sys.modules, "metriq.optional.numba", raising=False)

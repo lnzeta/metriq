@@ -252,6 +252,15 @@ def test_excess_returns_view_is_read_only_and_cache_safe() -> None:
     assert prepared.excess_returns() is excess
 
 
+def test_drawdown_results_are_cached() -> None:
+    """Repeated drawdown() calls return the memoized object per options."""
+    prepared = mq.metrics(PRICES, dates=make_dates(PRICES.size), kind="prices")
+    first = prepared.drawdown()
+    assert prepared.drawdown() is first
+    assert prepared.drawdown(baseline="explicit") is not first
+    assert not first.series.flags.writeable
+
+
 def test_scalar_parameters_reject_bool_and_string() -> None:
     """annualization/rf reject bool/str; a 0-d array rf is a valid scalar."""
     dates = make_dates(3)

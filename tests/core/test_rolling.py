@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import sys
 from typing import cast
 
 import numpy as np
 import pytest
 
+import metriq.optional as optional_pkg
 from metriq.core import rolling as rolling_module
 from metriq.core.rolling import (
     rolling_alpha,
@@ -424,6 +426,17 @@ def test_numba_dispatch_for_large_workloads() -> None:
         assert np.isfinite(values[window - 1 :]).all()
 
 
+def _naive_eligible(valid: np.ndarray, *, window: int, policy: str, minimum: int | None) -> bool:
+    """Return whether a window segment passes the naive eligibility rules."""
+    span = window if minimum is None else minimum
+    if valid.size < span:
+        return False
+    if policy == "propagate":
+        return bool(valid.all())
+    required = 1 if minimum is None else minimum
+    return int(valid.sum()) >= required
+
+
 def _naive_capture(
     left: np.ndarray,
     right: np.ndarray,
@@ -441,15 +454,8 @@ def _naive_capture(
         seg_left = left[start : index + 1]
         seg_right = right[start : index + 1]
         valid = ~np.isnan(seg_left) & ~np.isnan(seg_right)
-        span = window if minimum is None else minimum
-        if seg_left.size < span:
+        if not _naive_eligible(valid, window=window, policy=policy, minimum=minimum):
             continue
-        if policy == "propagate" and not valid.all():
-            continue
-        if policy == "omit":
-            required = 1 if minimum is None else minimum
-            if int(valid.sum()) < required:
-                continue
         if sign > 0:
             mask = valid & (seg_right >= 0.0)
         elif sign < 0:
@@ -480,15 +486,8 @@ def _naive_cagr(
         start = max(0, index - window + 1)
         segment = values[start : index + 1]
         valid = ~np.isnan(segment)
-        span = window if minimum is None else minimum
-        if segment.size < span:
+        if not _naive_eligible(valid, window=window, policy=policy, minimum=minimum):
             continue
-        if policy == "propagate" and not valid.all():
-            continue
-        if policy == "omit":
-            required = 1 if minimum is None else minimum
-            if int(valid.sum()) < required:
-                continue
         periods = int(valid.sum()) if policy == "omit" else segment.size
         if periods == 0:
             continue
@@ -582,3 +581,32 @@ def test_numba_max_drawdown_dispatch_matches_numpy(
     compiled = rolling_module._numba_compiled_kernels()
     assert "rolling_max_drawdown_returns" in compiled
     assert "rolling_max_drawdown_prices" in compiled
+
+
+def test_numba_backend_missing_falls_back_to_numpy(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Unavailable numba disables dispatch even at zero thresholds."""
+    monkeypatch.delitem(rolling_module._NUMBA_STATE, "backend", raising=False)
+    monkeypatch.delattr(optional_pkg, "numba", raising=False)
+    monkeypatch.setitem(sys.modules, "metriq.optional.numba", None)
+    monkeypatch.setattr(rolling_module, "_NUMBA_MIN_WORK", 0)
+    monkeypatch.setattr(rolling_module, "_NUMBA_COMPILED_MIN_WORK", 0)
+    assert rolling_module._numba_backend() is None
+    returns = np.array([0.01, -0.02, 0.03, -0.01, 0.02])
+    _assert_matches(
+        rolling_max_drawdown(returns, 3),
+        _naive_rolling_max_drawdown(returns, 3, kind="returns"),
+    )
+
+
+def test_capture_family_empty_inputs() -> None:
+    """Empty samples yield empty capture/CAGR results (no kernel path)."""
+    empty = np.empty(0)
+    assert rolling_capture(empty, empty, 5).size == 0
+    assert rolling_up_capture(empty, empty, 5).size == 0
+    assert rolling_down_capture(empty, empty, 5).size == 0
+    assert rolling_up_down_capture(empty, empty, 5).size == 0
+    assert rolling_cagr(empty, 5).size == 0
+    growth = rolling_module._window_growth(
+        empty, np.empty(0, dtype=bool), np.empty(0, dtype=np.int64)
+    )
+    assert growth.size == 0

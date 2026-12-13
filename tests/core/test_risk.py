@@ -5,7 +5,9 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+from metriq.core import risk as risk_module
 from metriq.core.risk import (
+    _scaled_evar,
     cdar,
     dar,
     edar,
@@ -350,3 +352,25 @@ def test_empty_samples_return_nan() -> None:
     assert np.isnan(dar([]))
     assert np.isnan(cdar([]))
     assert np.isnan(edar([]))
+
+
+def test_evar_rejects_masked_input() -> None:
+    """Masked return samples are rejected instead of unmasked."""
+    masked = np.ma.masked_array([0.01, -0.02, 0.03], mask=[True, False, False])
+    with pytest.raises(TypeError, match="MaskedArray"):
+        evar(masked)
+
+
+def test_scaled_evar_upper_bracket_expansion() -> None:
+    """Near-maximum losses exercise the EVaR upper-bracket search."""
+    losses = np.array([0.0, -1e-9, -0.4, -0.9])
+    weights = np.array([0.04999, 0.95001 / 3, 0.95001 / 3, 0.95001 / 3])
+    assert _scaled_evar(losses, np.log(weights), 0.95) == 0.0
+
+
+def test_scaled_evar_upper_bracket_exhaustion(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Bracket expansion past the maximum bound returns zero."""
+    monkeypatch.setattr(risk_module, "_EVAR_MAX_LOG_INVERSE_TEMPERATURE", 23.0)
+    losses = np.array([0.0, -1e-9, -0.4, -0.9])
+    weights = np.array([0.04, 0.96 / 3, 0.96 / 3, 0.96 / 3])
+    assert _scaled_evar(losses, np.log(weights), 0.95) == 0.0

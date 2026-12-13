@@ -9,6 +9,7 @@ import pandas as pd
 import pytest
 
 from metriq.adapters import quantstats as adapter
+from metriq.adapters.quantstats import core as qs_core
 
 pytestmark = pytest.mark.unit
 
@@ -20,6 +21,16 @@ def _series(n_obs: int = 120, seed: int = 71) -> pd.Series:
         rng.normal(0.0005, 0.01, n_obs),
         index=pd.bdate_range("2020-01-01", periods=n_obs),
         name="Strategy",
+    )
+
+
+def test_lookback_helpers_empty_inputs() -> None:
+    """Empty lookback inputs return the documented neutral values."""
+    empty_values = np.empty(0)
+    empty_dates = np.empty(0, dtype="datetime64[ns]")
+    assert qs_core._lookback_return(empty_values, empty_dates, 3, compounded=True) == 0.0
+    assert np.isnan(
+        qs_core._lookback_cagr(empty_values, empty_dates, 35, compounded=True, annualization=252.0)
     )
 
 

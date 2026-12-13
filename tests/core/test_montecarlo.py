@@ -74,6 +74,12 @@ def test_paths_reject_non_integer_sims(sims: object) -> None:
         montecarlo_paths(RETURNS, sims=cast("int", sims))
 
 
+def test_terminal_stats_single_path_std_is_nan() -> None:
+    """A single simulated path has no sample standard deviation."""
+    paths = montecarlo_paths(RETURNS, sims=1, seed=1)
+    assert np.isnan(terminal_stats(paths)["std"])
+
+
 def test_paths_reject_invalid_returns() -> None:
     """Inputs must be non-empty, 1D, and finite."""
     with pytest.raises(ValueError, match="must not be empty"):
