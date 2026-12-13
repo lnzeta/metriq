@@ -24,7 +24,6 @@ _MAX_BUSINESS_GAP_DAYS = 3
 _QUARTER_MONTHS = 3
 _MONDAY_OFFSET = 3
 _ISO_THURSDAY = 4
-_JAN_4_OFFSET = 3
 _ISO_WEEKS_PER_YEAR = 53
 
 
@@ -95,7 +94,7 @@ def _iso_week_parts(dates: object) -> tuple[IntArray, IntArray]:
     thursday_dates = _days_to_ns(thursday_days)
     iso_years = thursday_dates.astype("datetime64[Y]").astype(np.int64) + 1970
     year_start = thursday_dates.astype("datetime64[Y]").astype("datetime64[D]").astype(np.int64)
-    iso_weeks = ((thursday_days - (year_start + _JAN_4_OFFSET)) // _DAYS_PER_WEEK) + 1
+    iso_weeks = ((thursday_days - year_start) // _DAYS_PER_WEEK) + 1
     return iso_years, iso_weeks
 
 

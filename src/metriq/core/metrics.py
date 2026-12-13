@@ -23,8 +23,9 @@ from metriq.core.drawdown import (
     max_drawdown,
 )
 from metriq.core.periods import grouped_returns, rolling_12m_returns, rolling_resampled_returns
-from metriq.core.returns import comp, excess_returns, to_prices
+from metriq.core.returns import comp, excess_returns, looks_like_prices, prepare_returns, to_prices
 from metriq.core.types import (
+    BoolArray,
     DateArray,
     FloatArray,
     Kind,
@@ -1267,6 +1268,19 @@ def cpc_index(returns: object, *, zero_loss: ZeroLoss = "inf") -> float:
     return profit_factor(returns, zero_loss=zero_loss) * win_rate(returns) * win_loss_ratio(returns)
 
 
+def _returns_or_converted(array: FloatArray) -> FloatArray:
+    """Return the sample as simple returns, converting price-like levels.
+
+    Price-like samples (detected exactly as the drawdown side detects
+    them) are percentage-changed with the leading missing observation
+    dropped, so price and return-equivalent inputs give identical totals,
+    dispersion, and drawdown series.
+    """
+    if looks_like_prices(array):
+        return prepare_returns(array, apply_rf=False)[1:]
+    return array
+
+
 def recovery_factor(returns: object, rf: float = 0.0) -> float:
     """Calculate the recovery factor (net total return over max drawdown).
 
@@ -1278,7 +1292,7 @@ def recovery_factor(returns: object, rf: float = 0.0) -> float:
         The ratio of the absolute total return to the absolute maximum
         drawdown, or NaN when the drawdown is zero or undefined.
     """
-    array = _as_values(returns)
+    array = _returns_or_converted(_as_values(returns))
     total = float(np.nansum(array)) - rf
     worst = auto_max_drawdown(array)
     if np.isnan(worst) or worst == 0.0:
@@ -1601,7 +1615,7 @@ def serenity_index(returns: object, rf: float = 0.0) -> float:
         The return divided by the drawdown-weighted pitfall measure, or NaN
         when it is undefined.
     """
-    array = _as_values(returns)
+    array = _returns_or_converted(_as_values(returns))
     observed = array[~np.isnan(array)]
     standard_deviation = (
         float(observed.std(ddof=1)) if observed.size >= _MIN_OBSERVATIONS else float("nan")
@@ -1646,8 +1660,10 @@ def window_return(
     dates_array = as_datetime64_ns(dates, n_obs=array.size, allow_empty=True)
     if array.size == 0:
         return 0.0
-    anchor = _window_anchor(dates_array, months=months, since=since)
-    subset = array[dates_array >= anchor]
+    mask = _window_mask(dates_array, months=months, since=since)
+    subset = array[mask]
+    if subset.size == 0:
+        return 0.0
     if compounded:
         return comp(subset, nan_policy="zero")
     return float(np.nansum(subset))
@@ -1677,8 +1693,7 @@ def window_cagr(
     dates_array = as_datetime64_ns(dates, n_obs=array.size, allow_empty=True)
     if array.size == 0:
         return float("nan")
-    anchor = _window_anchor(dates_array, months=months, since=None)
-    mask = dates_array >= anchor
+    mask = _window_mask(dates_array, months=months, since=None)
     return cagr(
         array[mask],
         dates_array[mask],
@@ -2078,6 +2093,25 @@ def consecutive_losses(returns: object) -> int:
     return _longest_run(observed < 0.0)
 
 
+def _window_mask(
+    dates: DateArray,
+    *,
+    months: int | None,
+    since: Literal["month", "year"] | None,
+) -> BoolArray:
+    """Return the trailing-window mask for ``dates``.
+
+    A ``months`` lookback excludes the anchor date itself: a return dated
+    on the anchor belongs to the period ending on the anchor, so the
+    trailing ``months`` periods are those strictly after it.  ``since``
+    windows include the period-start date.
+    """
+    anchor = _window_anchor(dates, months=months, since=since)
+    if months is not None:
+        return dates > anchor
+    return dates >= anchor
+
+
 def _window_anchor(
     dates: DateArray,
     *,
@@ -2090,6 +2124,9 @@ def _window_anchor(
         raise ValueError(msg)
     last = dates[-1]
     if months is not None:
+        if isinstance(months, (bool, np.bool_)):
+            msg = f"months must be an integer, got {months!r}"
+            raise TypeError(msg)
         if months < 0:
             msg = f"months must be non-negative, got {months}"
             raise ValueError(msg)

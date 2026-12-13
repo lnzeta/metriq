@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any, Literal, cast
 import numpy as np
 import pandas as pd
 
+from metriq.core import dates as core_dates
 from metriq.core import drawdown as core_drawdown
 from metriq.core import metrics as core_metrics
 from metriq.core import periods as core_periods
@@ -647,6 +648,55 @@ def _drawdown_rows(values: FloatArray, dates: DateArray) -> dict[str, object]:
     }
 
 
+def _lookback_subset(
+    column: FloatArray, dates: DateArray, months: int
+) -> tuple[FloatArray, DateArray]:
+    """Return the upstream quantstats lookback slice (anchor-inclusive).
+
+    Upstream selects ``df[df.index >= today - relativedelta(months=m)]``
+    on daily data.  Core ``window_return(months=...)`` instead uses strict
+    ``>`` because period-stamped observations dated on the anchor belong
+    to the period ending there; the adapter keeps upstream semantics.
+    """
+    anchor = core_dates.shift_months([dates[-1]], -months)[0]
+    mask = dates >= anchor
+    return column[mask], dates[mask]
+
+
+def _lookback_return(
+    column: FloatArray, dates: DateArray, months: int, *, compounded: bool
+) -> float:
+    """Return the upstream trailing lookback return over ``months``."""
+    if column.size == 0:
+        return 0.0
+    subset, _subset_dates = _lookback_subset(column, dates, months)
+    if compounded:
+        return float(core_returns.comp(subset, nan_policy="zero"))
+    return float(np.nansum(subset))
+
+
+def _lookback_cagr(
+    column: FloatArray,
+    dates: DateArray,
+    months: int,
+    *,
+    compounded: bool,
+    annualization: float,
+) -> float:
+    """Return the upstream annualized lookback return over ``months``."""
+    if column.size == 0:
+        return float("nan")
+    subset, subset_dates = _lookback_subset(column, dates, months)
+    return core_metrics.cagr(
+        subset,
+        subset_dates,
+        kind="returns",
+        basis="periods",
+        annualization=annualization,
+        compounded=compounded,
+    )
+
+
 def _column_metrics(
     values: FloatArray,
     dates: DateArray,
@@ -696,18 +746,18 @@ def _column_metrics(
         "Outlier Win Ratio": core_metrics.outlier_win_ratio(column),
         "Outlier Loss Ratio": core_metrics.outlier_loss_ratio(column),
         "MTD": core_metrics.window_return(column, dates, since="month", compounded=compounded),
-        "3M": core_metrics.window_return(column, dates, months=3, compounded=compounded),
-        "6M": core_metrics.window_return(column, dates, months=6, compounded=compounded),
+        "3M": _lookback_return(column, dates, 3, compounded=compounded),
+        "6M": _lookback_return(column, dates, 6, compounded=compounded),
         "YTD": core_metrics.window_return(column, dates, since="year", compounded=compounded),
-        "1Y": core_metrics.window_return(column, dates, months=12, compounded=compounded),
-        "3Y (ann.)": core_metrics.window_cagr(
-            column, dates, months=35, compounded=compounded, annualization=periods_per_year
+        "1Y": _lookback_return(column, dates, 12, compounded=compounded),
+        "3Y (ann.)": _lookback_cagr(
+            column, dates, 35, compounded=compounded, annualization=periods_per_year
         ),
-        "5Y (ann.)": core_metrics.window_cagr(
-            column, dates, months=59, compounded=compounded, annualization=periods_per_year
+        "5Y (ann.)": _lookback_cagr(
+            column, dates, 59, compounded=compounded, annualization=periods_per_year
         ),
-        "10Y (ann.)": core_metrics.window_cagr(
-            column, dates, months=119, compounded=compounded, annualization=periods_per_year
+        "10Y (ann.)": _lookback_cagr(
+            column, dates, 119, compounded=compounded, annualization=periods_per_year
         ),
         "All-time (ann.)": core_metrics.cagr(
             column,

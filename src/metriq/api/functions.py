@@ -65,6 +65,19 @@ def _aggregate_rf(data: Metrics, rf: float | object | None) -> float:
     return float(np.sum(rates))
 
 
+def _inference_pair(prepared: Metrics, rf: float | object | None) -> tuple[FloatArray, float]:
+    """Return (returns, scalar rf) for core inference functions.
+
+    A scalar rate passes through with the gross returns.  A per-period
+    series is applied here via excess returns and the core receives a
+    zero rate, which is the same excess computation the core would do.
+    """
+    value = prepared.rf if rf is None else rf
+    if np.asarray(value).ndim == 0:
+        return prepared.returns(), _scalar_rf(prepared, rf)
+    return prepared.excess_returns(value), 0.0
+
+
 def _per_period_rf(data: Metrics, rf: float | object | None) -> float:
     """Return the deannualized scalar risk-free rate for core regressions.
 
@@ -393,13 +406,14 @@ def probabilistic_sharpe_ratio(
     kind: str = "auto",
     annualization: float | None = None,
     name: str | None = None,
-    risk_free_rate: float = 0.0,
+    risk_free_rate: float | None = None,
 ) -> float:
     """Return the probabilistic Sharpe ratio against a zero benchmark."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    returns, scalar_rf = _inference_pair(prepared, risk_free_rate)
     return core_inference.probabilistic_sharpe_ratio(
-        prepared.returns(),
-        risk_free_rate=risk_free_rate,
+        returns,
+        risk_free_rate=scalar_rf,
         annualization=prepared.annualization,
     )
 
@@ -413,18 +427,19 @@ def minimum_track_record_length(
     name: str | None = None,
     benchmark_sharpe: float = 0.0,
     confidence: float = 0.95,
-    risk_free_rate: float = 0.0,
+    risk_free_rate: float | None = None,
     include_skewness: bool = True,
     include_kurtosis: bool = True,
 ) -> core_inference.MinimumTrackRecordLength:
     """Return the minimum track record length for a Sharpe ratio."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    returns, scalar_rf = _inference_pair(prepared, risk_free_rate)
     return core_inference.minimum_track_record_length(
-        prepared.returns(),
+        returns,
         benchmark_sharpe=benchmark_sharpe,
         confidence=confidence,
         annualization=prepared.annualization,
-        risk_free_rate=risk_free_rate,
+        risk_free_rate=scalar_rf,
         include_skewness=include_skewness,
         include_kurtosis=include_kurtosis,
     )
@@ -441,14 +456,15 @@ def deflated_sharpe_ratio(
     kind: str = "auto",
     annualization: float | None = None,
     name: str | None = None,
-    risk_free_rate: float = 0.0,
+    risk_free_rate: float | None = None,
 ) -> float:
     """Return the deflated Sharpe ratio after a selection search."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    returns, scalar_rf = _inference_pair(prepared, risk_free_rate)
     return core_inference.deflated_sharpe_ratio(
-        prepared.returns(),
+        returns,
         trial_sharpe_ratios,
-        risk_free_rate=risk_free_rate,
+        risk_free_rate=scalar_rf,
         annualization=prepared.annualization,
     )
 
@@ -476,18 +492,19 @@ def sharpe_confidence_interval(
     method: str = "iid_normal",
     confidence: float = 0.95,
     n_lags: int | None = None,
-    risk_free: float = 0.0,
+    risk_free: float | None = None,
     null_sharpe: float = 0.0,
 ) -> core_inference.SharpeConfidenceInterval:
     """Return a confidence interval for the annualized Sharpe ratio."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=None, name=name)
+    returns, scalar_rf = _inference_pair(prepared, risk_free)
     return core_inference.sharpe_confidence_interval(
-        prepared.returns(),
+        returns,
         method=method,
         confidence=confidence,
         n_lags=n_lags,
         annualization=prepared.annualization,
-        risk_free=risk_free,
+        risk_free=scalar_rf,
         null_sharpe=null_sharpe,
     )
 

@@ -217,6 +217,15 @@ def test_shift_months_rejects_non_integer_months() -> None:
         shift_months(dates, cast("int", truthy))
 
 
+def test_week_codes_match_isocalendar_labels() -> None:
+    """Exported ISO week numbers match ``datetime.isocalendar``."""
+    dates = np.arange("2019-12-25", "2027-01-10", dtype="datetime64[D]")[::37]
+    codes = week_codes(dates)
+    for code, day in zip(codes, dates.astype(object), strict=True):
+        iso = day.isocalendar()
+        assert int(code) - iso[0] * 53 == iso[1]
+
+
 def test_infer_annualization_aliases() -> None:
     """Daily aliases annualize from the calendar frequency."""
     daily = np.array(["2024-01-01", "2024-01-02", "2024-01-03"], dtype="datetime64[D]")

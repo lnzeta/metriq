@@ -841,7 +841,7 @@ class Metrics:
 
         return consecutive_losses(self)
 
-    def probabilistic_sharpe_ratio(self, *, risk_free_rate: float = 0.0) -> float:
+    def probabilistic_sharpe_ratio(self, *, risk_free_rate: float | None = None) -> float:
         """Return the probabilistic Sharpe ratio against a zero benchmark."""
         from metriq.api.functions import probabilistic_sharpe_ratio  # noqa: PLC0415
 
@@ -852,7 +852,7 @@ class Metrics:
         *,
         benchmark_sharpe: float = 0.0,
         confidence: float = 0.95,
-        risk_free_rate: float = 0.0,
+        risk_free_rate: float | None = None,
         include_skewness: bool = True,
         include_kurtosis: bool = True,
     ) -> MinimumTrackRecordLength:
@@ -874,7 +874,7 @@ class Metrics:
         method: str = "iid_normal",
         confidence: float = 0.95,
         n_lags: int | None = None,
-        risk_free: float = 0.0,
+        risk_free: float | None = None,
         null_sharpe: float = 0.0,
     ) -> SharpeConfidenceInterval:
         """Return a confidence interval for the annualized Sharpe ratio."""

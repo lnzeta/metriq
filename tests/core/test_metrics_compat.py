@@ -229,8 +229,21 @@ def test_serenity_index() -> None:
     assert measured == pytest.approx(expected)
 
 
+def test_recovery_and_serenity_price_inputs_match_returns() -> None:
+    """Price-like samples convert to returns (no raw-level sums/std)."""
+    prices = np.array([100.0, 110.0, 88.0, 92.4])
+    returns = np.array([0.10, -0.20, 0.05])
+    assert recovery_factor(prices) == pytest.approx(recovery_factor(returns))
+    assert serenity_index(prices) == pytest.approx(serenity_index(returns))
+
+
 def test_window_returns_and_cagr() -> None:
-    """Calendar windows anchor on the last date and include the anchor row."""
+    """Calendar windows anchor on the last date; months lookbacks exclude the anchor.
+
+    A return dated on the anchor belongs to the period ending on the anchor,
+    so a trailing ``months=2`` window holds the last two monthly returns.
+    ``since`` windows include the period-start date.
+    """
     values = np.array([0.10, 0.05, -0.02, 0.03, 0.01])
     dates = np.array(
         ["2023-12-29", "2024-01-31", "2024-02-29", "2024-03-28", "2024-04-30"],
@@ -240,10 +253,12 @@ def test_window_returns_and_cagr() -> None:
     assert window_return(values, dates, since="year") == pytest.approx(
         np.prod(1.0 + values[1:]) - 1.0
     )
-    assert window_return(values, dates, months=2) == pytest.approx(np.prod(1.0 + values[2:]) - 1.0)
+    assert window_return(values, dates, months=2) == pytest.approx(np.prod(1.0 + values[3:]) - 1.0)
+    assert window_return(values, dates, months=1) == pytest.approx(values[-1])
     assert window_return(values, dates, months=12, compounded=False) == pytest.approx(values.sum())
+    assert window_return(values, dates, months=0) == 0.0
     assert window_return([], np.array([], dtype="datetime64[D]"), months=1) == 0.0
-    expected = annualized_total(np.prod(1.0 + values[2:]) - 1.0, 3.0 / 252.0)
+    expected = annualized_total(np.prod(1.0 + values[3:]) - 1.0, 2.0 / 252.0)
     assert window_cagr(values, dates, months=2, annualization=252) == pytest.approx(expected)
     assert np.isnan(window_cagr([], np.array([], dtype="datetime64[D]"), months=1))
     with pytest.raises(ValueError, match="exactly one"):

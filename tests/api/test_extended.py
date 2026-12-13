@@ -543,3 +543,36 @@ def test_benchmark_rolling_matches_functions_layer() -> None:
     assert comparison.alpha_beta() is comparison.alpha_beta()
     assert comparison.risk_decomposition() is comparison.risk_decomposition()
     assert comparison.alpha() == pytest.approx(comparison.alpha_beta()[0])
+
+
+def test_inference_methods_honour_object_rf() -> None:
+    """Inference defaults use the object's annualized rf, not zero.
+
+    Regression: probabilistic_sharpe_ratio / minimum_track_record_length /
+    deflated_sharpe_ratio / sharpe_confidence_interval defaulted rf to 0.0
+    and ignored the configured ``Metrics.rf``.
+    """
+    returns = np.random.default_rng(3).normal(0.002, 0.01, 300)
+    dates = _dates(returns.size)
+    prepared = mq.metrics(returns, dates=dates, kind="returns", rf=0.05)
+    plain = mq.metrics(returns, dates=dates, kind="returns")
+
+    assert prepared.probabilistic_sharpe_ratio() == pytest.approx(
+        prepared.probabilistic_sharpe_ratio(risk_free_rate=0.05)
+    )
+    assert prepared.probabilistic_sharpe_ratio() != pytest.approx(
+        plain.probabilistic_sharpe_ratio()
+    )
+    assert prepared.minimum_track_record_length().observations == pytest.approx(
+        prepared.minimum_track_record_length(risk_free_rate=0.05).observations
+    )
+    assert prepared.sharpe_confidence_interval().sr_an == pytest.approx(
+        prepared.sharpe_confidence_interval(risk_free=0.05).sr_an
+    )
+    assert prepared.sharpe_confidence_interval().sr_an != pytest.approx(
+        plain.sharpe_confidence_interval().sr_an
+    )
+    trials = np.array([0.01, 0.02, 0.03, 0.04])
+    assert prepared.deflated_sharpe_ratio(trials) == pytest.approx(
+        prepared.deflated_sharpe_ratio(trials, risk_free_rate=0.05)
+    )
