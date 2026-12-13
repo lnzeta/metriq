@@ -185,9 +185,9 @@ def test_gpd_private_branches() -> None:
     assert gpd._gpd_negative_loglikelihood(np.array([1.0, 0.0]), tail) > 0
     assert gpd._gpd_loglikelihood_scale_and_shape(0.0, 1.0, tail) < 0
     assert gpd._gpd_loglikelihood_scale_only(-1.0, tail) < 0
-    assert (
-        gpd._gpd_var(0.1, scale=1.0, shape=0.0, probability=0.01, total_n=10, exceedance_n=2) == 0.0
-    )
+    assert gpd._gpd_var(
+        0.1, scale=1.0, shape=0.0, probability=0.01, total_n=10, exceedance_n=2
+    ) == pytest.approx(3.095732273553991)
     assert np.isinf(gpd._gpd_es(1.0, 0.1, 1.0, 1.0))
     simplex = gpd._initial_simplex(np.array([0.0, 1.0]))
     assert simplex.shape == (3, 2)

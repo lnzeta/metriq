@@ -1,10 +1,13 @@
-"""Generalized Pareto tail risk estimates.
+"""Generalized Pareto tail risk estimates (peaks-over-threshold).
 
-The two-parameter maximum-likelihood fit uses a small Nelder-Mead
-implementation, so scipy is not a dependency. The estimator repeatedly
-lowers a loss threshold from ``0.2`` towards ``1e-9``, fits a generalized
-Pareto distribution to the losses beyond it, and accepts the first fit with a
-positive shape parameter and a positive VaR.
+The estimator is the textbook POT method: losses (negated returns) are
+thresholded at their 95th percentile, a generalized Pareto distribution is
+fit by maximum likelihood to the exceedances over that threshold, and VaR/ES
+are extrapolated from the fitted tail.  The two-parameter MLE uses a small
+Nelder-Mead implementation, so scipy is not a dependency.  Samples with
+fewer than three observations, fewer than ten exceedances, or a failed fit
+return the all-zeros sentinel.  (The historical empyrical-compatible
+estimator lives in ``metriq.adapters.empyrical._gpd_legacy``.)
 """
 
 from __future__ import annotations
@@ -19,9 +22,10 @@ type Objective = Callable[[FloatArray], float]
 
 _N_ESTIMATES = 5
 _MIN_OBSERVATIONS = 3
-_DEFAULT_THRESHOLD = 0.2
-_MINIMUM_THRESHOLD = 1e-9
+_POT_QUANTILE = 0.95
+_MIN_EXCEEDANCES = 10
 _INITIAL_PARAMS = np.array([1.0, 1.0], dtype=np.float64)
+_INITIAL_SHAPE = 0.1
 _LOG_LIKELIHOOD_FLOOR = -np.finfo(np.float64).max
 _NONZERO_SIMPLEX_STEP = 0.05
 _ZERO_SIMPLEX_STEP = 0.00025
@@ -39,19 +43,25 @@ def gpd_risk_estimates(returns: object, var_p: float = 0.01) -> FloatArray:
 
     Args:
         returns: 1D array-like of simple period returns. Missing values are
-            ignored. Samples with fewer than three observations return zeros.
+            ignored. Samples with fewer than three observations, or with
+            fewer than ten exceedances over the 95th-percentile loss
+            threshold, return zeros.
         var_p: Scalar tail probability used for the VaR and ES estimates.
 
     Returns:
-        A length-5 float array ``(threshold, scale, shape, var, es)``.  The
-        array is all zeros when the sample is too short or no positive loss
-        tail admits a valid fit.  ``es`` is ``inf`` when the fitted shape is at
-        least one.
+        A length-5 float array ``(threshold, scale, shape, var, es)`` where
+        ``threshold`` is the 95th percentile of losses.  The array is all
+        zeros when the sample is too short, has too few exceedances, or no
+        fit converges.  ``es`` is ``inf`` when the fitted shape is at least
+        one.
 
     Raises:
-        ValueError: If ``returns`` is not 1D.
+        ValueError: If ``returns`` is not 1D or ``var_p`` is outside (0, 1).
         TypeError: If ``returns`` has a non-numeric dtype.
     """
+    if not 0.0 < var_p < 1.0:
+        msg = f"var_p must be strictly between 0 and 1, got {var_p!r}"
+        raise ValueError(msg)
     values = as_float64_1d(
         returns,
         name="returns",
@@ -86,17 +96,12 @@ def gpd_risk_estimates_aligned(returns: object, var_p: float = 0.01) -> FloatArr
 
 
 def _gpd_risk_estimates(returns: FloatArray, var_p: float) -> FloatArray:
-    """Run the threshold search for an already validated return array."""
-    losses = -returns
-    losses = losses[losses > 0.0]
-    threshold = _DEFAULT_THRESHOLD
-    scale = 0.0
-    shape = 0.0
-    var_estimate = 0.0
-    finished = False
-    while not finished and threshold > _MINIMUM_THRESHOLD:
-        tail = losses[losses >= threshold]
-        params = _fit_tail(tail)
+    """Run the peaks-over-threshold fit for an already validated array."""
+    losses = -returns[~np.isnan(returns)]
+    threshold = float(np.quantile(losses, _POT_QUANTILE))
+    exceedances = losses[losses > threshold] - threshold
+    if exceedances.size >= _MIN_EXCEEDANCES:
+        params = _fit_exceedances(exceedances)
         if params is not None:
             scale, shape = float(params[0]), float(params[1])
             var_estimate = _gpd_var(
@@ -105,18 +110,22 @@ def _gpd_risk_estimates(returns: FloatArray, var_p: float) -> FloatArray:
                 shape=shape,
                 probability=var_p,
                 total_n=losses.size,
-                exceedance_n=tail.size,
+                exceedance_n=exceedances.size,
             )
-            finished = shape > 0.0 and var_estimate > 0.0
-        if not finished:
-            threshold /= 2.0
-    if not finished:
-        return np.zeros(_N_ESTIMATES, dtype=np.float64)
-    es_estimate = _gpd_es(var_estimate, threshold, scale, shape)
-    return np.array(
-        [threshold, scale, shape, var_estimate, es_estimate],
-        dtype=np.float64,
-    )
+            es_estimate = _gpd_es(var_estimate, threshold, scale, shape)
+            return np.array(
+                [threshold, scale, shape, var_estimate, es_estimate],
+                dtype=np.float64,
+            )
+    return np.zeros(_N_ESTIMATES, dtype=np.float64)
+
+
+def _fit_exceedances(exceedances: FloatArray) -> FloatArray | None:
+    """Fit scale and shape to POT exceedances, or return ``None``."""
+    objective = lambda params: _gpd_negative_loglikelihood(params, exceedances)  # noqa: E731
+    x0 = np.array([float(np.mean(exceedances)), _INITIAL_SHAPE], dtype=np.float64)
+    params, converged = _nelder_mead(objective, x0)
+    return params if converged else None
 
 
 def _fit_tail(tail: FloatArray) -> FloatArray | None:
@@ -169,8 +178,10 @@ def _gpd_var(
     exceedance_n: int,
 ) -> float:
     """VaR implied by the fitted GPD tail."""
-    if exceedance_n <= 0 or shape <= 0.0:
+    if exceedance_n <= 0:
         return 0.0
+    if shape == 0.0:
+        return float(threshold - scale * np.log(probability * total_n / exceedance_n))
     param_ratio = scale / shape
     prob_ratio = (total_n / exceedance_n) * probability
     return float(threshold + param_ratio * (prob_ratio ** (-shape) - 1.0))

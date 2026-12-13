@@ -144,6 +144,11 @@ def test_private_helpers_and_dataframe_rolling() -> None:
         adapter.batting_average(frame, benchmark)
     assert adapter.gpd_risk_estimates(returns.to_numpy()).shape == (5,)
     assert adapter.gpd_risk_estimates_aligned(returns).shape == (5,)
+    # Legacy estimator sentinels: short samples and loss-free samples are zeros.
+    np.testing.assert_array_equal(adapter.gpd_risk_estimates(np.array([0.01, 0.02])), np.zeros(5))
+    np.testing.assert_array_equal(
+        adapter.gpd_risk_estimates(np.array([0.01, 0.02, 0.03])), np.zeros(5)
+    )
     assert isinstance(adapter.roll_sharpe_ratio(frame, 10), pd.DataFrame)
     assert isinstance(adapter.roll_beta(returns, benchmark, 10), pd.Series)
     assert isinstance(adapter.roll_alpha(returns, benchmark, 10), pd.Series)

@@ -88,6 +88,7 @@ _DRAWDOWN_FUNCTIONS = frozenset(
 _LINE_BUDGETS = {
     "adapters/__init__.py": 20,
     "adapters/empyrical/__init__.py": 160,
+    "adapters/empyrical/_gpd_legacy.py": 80,
     "adapters/empyrical/periods.py": 40,
     "adapters/empyrical/stats.py": 950,
     "adapters/ffn/__init__.py": 60,

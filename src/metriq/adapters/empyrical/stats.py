@@ -11,10 +11,10 @@ from typing import TYPE_CHECKING, Any, cast
 import numpy as np
 import pandas as pd
 
+from metriq.adapters.empyrical import _gpd_legacy
 from metriq.adapters.empyrical.periods import DAILY
 from metriq.core import benchmark as core_benchmark
 from metriq.core import empyrical_support as support
-from metriq.core import gpd as core_gpd
 from metriq.core import metrics as core_metrics
 from metriq.core import rolling as core_rolling
 
@@ -557,17 +557,17 @@ def beta_fragility_heuristic_aligned(returns: object, factor_returns: object) ->
 
 
 def gpd_risk_estimates(returns: object, var_p: float = 0.01) -> Any:
-    """Estimate VaR and expected shortfall with a GPD tail fit."""
+    """Estimate VaR and expected shortfall with the legacy empyrical GPD fit."""
     if isinstance(returns, pd.Series):
-        return pd.Series(core_gpd.gpd_risk_estimates(_values(returns), var_p=var_p))
+        return pd.Series(_gpd_legacy.gpd_risk_estimates(_values(returns), var_p=var_p))
     if isinstance(returns, pd.DataFrame):
         return pd.DataFrame(
             {
-                column: core_gpd.gpd_risk_estimates(_values(returns[column]), var_p=var_p)
+                column: _gpd_legacy.gpd_risk_estimates(_values(returns[column]), var_p=var_p)
                 for column in returns.columns
             }
         )
-    return core_gpd.gpd_risk_estimates(_values(returns), var_p=var_p)
+    return _gpd_legacy.gpd_risk_estimates(_values(returns), var_p=var_p)
 
 
 def gpd_risk_estimates_aligned(returns: object, var_p: float = 0.01) -> Any:
