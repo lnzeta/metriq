@@ -122,6 +122,17 @@ def test_probabilistic_sharpe_ratio() -> None:
     assert np.isnan(probabilistic_sharpe_ratio([0.01]))
 
 
+def test_probabilistic_sharpe_ratio_ignores_nan_count() -> None:
+    """Leading NaNs do not inflate PSR: n counts observed returns only.
+
+    Regression: the denominator used the raw array size while
+    sharpe/skew/kurtosis dropped NaNs.
+    """
+    expected = probabilistic_sharpe_ratio(RETURNS)
+    with_nans = np.concatenate(([np.nan, np.nan], RETURNS))
+    assert probabilistic_sharpe_ratio(with_nans) == pytest.approx(expected)
+
+
 def test_omega() -> None:
     """Omega sums gains above the threshold over losses below it."""
     values = np.array([0.02, -0.01, 0.03, -0.02])

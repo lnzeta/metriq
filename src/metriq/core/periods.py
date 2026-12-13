@@ -290,16 +290,24 @@ def _aggregate(
     compounded: bool,
     propagate: bool,
 ) -> FloatArray:
-    """Aggregate contiguous return groups with reduceat."""
+    """Aggregate contiguous return groups with reduceat.
+
+    In skip mode a group with no observed (non-NaN) returns is NaN, not a
+    phantom flat 0.0 period.
+    """
     if compounded:
         growth = 1.0 + returns
         if propagate:
             return np.multiply.reduceat(growth, starts) - 1.0
         filled = np.where(np.isnan(growth), 1.0, growth)
-        return np.multiply.reduceat(filled, starts) - 1.0
-    if propagate:
+        result = np.multiply.reduceat(filled, starts) - 1.0
+    elif propagate:
         return np.add.reduceat(returns, starts)
-    return np.add.reduceat(np.nan_to_num(returns, nan=0.0), starts)
+    else:
+        result = np.add.reduceat(np.nan_to_num(returns, nan=0.0), starts)
+    counts = np.add.reduceat((~np.isnan(returns)).astype(np.int64), starts)
+    result[counts == 0] = np.nan
+    return result
 
 
 def grouped_returns(

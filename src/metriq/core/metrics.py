@@ -1024,7 +1024,10 @@ def probabilistic_sharpe_ratio(
     )
     skewness = skew(array)
     raw_kurtosis = kurtosis(array) + 3.0
-    denominator = float(array.size - 1)
+    # PSR uses sqrt(n - 1) over observed returns; skew/kurtosis/sharpe above
+    # already drop NaNs, so the count must too (price-derived returns always
+    # carry a leading NaN).
+    denominator = float(np.count_nonzero(~np.isnan(array)) - 1)
     with np.errstate(invalid="ignore", divide="ignore"):
         variance = (1.0 - skewness * base + ((raw_kurtosis - 1.0) / 4.0) * base**2) / denominator
         sigma = float(np.sqrt(variance))

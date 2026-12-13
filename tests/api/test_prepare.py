@@ -215,6 +215,43 @@ def test_pandas_explicit_name_and_nullable_dtype() -> None:
     assert prepared.kind == "prices"
 
 
+def test_pandas_series_rejects_non_numeric_dtypes() -> None:
+    """Bool/string/datetime/timedelta/complex pandas dtypes are rejected.
+
+    Regression: conversion to float64 happened before the dtype-kind check,
+    so these were silently coerced (unlike the numpy path).
+    """
+    index = pd.date_range("2024-01-01", periods=3)
+    rejected = [
+        pd.Series([True, True, True], index=index),
+        pd.Series(["100", "101", "102"], index=index),
+        pd.Series(pd.to_timedelta(["1D", "2D", "3D"]), index=index),
+        pd.Series(
+            np.array(["2024-01-01", "2024-01-02", "2024-01-03"], dtype="datetime64[D]"),
+            index=index,
+        ),
+        pd.Series([1 + 0j, 2 + 0j, 3 + 0j], index=index),
+        pd.Series([True, None, True], index=index, dtype="boolean"),
+    ]
+    for series in rejected:
+        with pytest.raises(TypeError, match="integer or floating"):
+            mq.metrics(series)
+    # Nullable integer stays accepted with the same semantics as numpy ints.
+    nullable_int = pd.Series([100, None, 102], index=index, dtype="Int64")
+    prepared = mq.metrics(nullable_int)
+    assert np.isnan(prepared.values[1])  # noqa: PD011
+
+
+def test_excess_returns_view_is_read_only_and_cache_safe() -> None:
+    """excess_returns() is frozen; mutating it cannot poison the cache."""
+    prepared = mq.metrics(PRICES, dates=make_dates(PRICES.size), kind="prices", rf=0.02)
+    excess = prepared.excess_returns()
+    assert not excess.flags.writeable
+    with pytest.raises(ValueError, match="read-only"):
+        excess[0] = 999.0
+    assert prepared.excess_returns() is excess
+
+
 def test_pandas_input_rejects_explicit_dates() -> None:
     """Dates are taken from the index, never supplied separately."""
     series = pd.Series([1.0, 2.0], index=pd.date_range("2024-01-01", periods=2))

@@ -217,6 +217,7 @@ class Metrics:
             annualization=self.annualization,
             drop_first=drop_first,
         )
+        result.setflags(write=False)
         if key:
             self._cache[key] = result
         return result
@@ -1040,6 +1041,13 @@ def _from_pandas_series(
     if index.tz is not None:
         msg = f"pandas input must have a timezone-naive DatetimeIndex, got {index.tz}"
         raise ValueError(msg)
+    # Check before conversion: to_numpy(dtype=float64) would otherwise
+    # silently coerce bool/string/datetime/timedelta/complex series.
+    # Nullable Int64/Float64 report kinds "i"/"f" and stay accepted.
+    dtype = data.dtype
+    if dtype.kind not in "iuf":
+        msg = f"data must be integer or floating dtype, got {dtype}"
+        raise TypeError(msg)
     values = as_float64_1d(
         data.to_numpy(dtype=np.float64, na_value=np.nan),
         name="data",

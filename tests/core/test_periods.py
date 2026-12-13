@@ -107,6 +107,24 @@ def test_grouped_returns_nan_policies() -> None:
         grouped_returns(returns, DATES, nan_policy=cast("NanPolicy", "other"))
 
 
+def test_grouped_returns_all_nan_period_is_nan() -> None:
+    """A period with no observed returns is NaN, not a phantom 0.0.
+
+    Regression: the skip aggregate filled NaN growth with 1.0 / sums with
+    0.0, so an all-NaN month looked flat and won ``best`` at 0.0.
+    """
+    dates = np.array(
+        ["2024-01-05", "2024-02-02", "2024-02-20", "2024-03-04"], dtype="datetime64[ns]"
+    )
+    returns = np.array([-0.05, np.nan, np.nan, -0.01])
+    result = grouped_returns(returns, dates, "month")
+    assert result.values[0] == pytest.approx(-0.05)
+    assert np.isnan(result.values[1])
+    assert result.values[2] == pytest.approx(-0.01)
+    summed = grouped_returns(returns, dates, "month", compounded=False)
+    assert np.isnan(summed.values[1])
+
+
 def test_grouped_returns_drop_first() -> None:
     """The first partial period can be dropped."""
     result = monthly_returns(RETURNS, DATES, drop_first=True)
