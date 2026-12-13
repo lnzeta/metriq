@@ -41,25 +41,43 @@ _NAN_POLICIES = frozenset({"propagate", "omit"})
 _ALPHA_BASES = frozenset({"geometric", "arithmetic"})
 _WINDOW_CHUNK = 4096
 _MIN_PAIR_OBSERVATIONS = 2
+# First-call work threshold for the non-decomposable rolling max-drawdown
+# kernels: below it the numba import + JIT cost is not amortized.  Once a
+# kernel has compiled in this process it dispatches at the lower threshold.
 _NUMBA_MIN_WORK = 50_000_000
+_NUMBA_COMPILED_MIN_WORK = 1_000_000
+_NUMBA_STATE: dict[str, Any] = {}
 
 
 def _numba_backend() -> Any:
-    """Return the optional numba backend when it is installed."""
-    try:
-        from metriq.optional import numba as backend  # noqa: PLC0415
-    except ImportError:
-        return None
-    return backend
+    """Return the optional numba backend, importing it at most once."""
+    if "backend" not in _NUMBA_STATE:
+        try:
+            from metriq.optional import numba as backend  # noqa: PLC0415
+        except ImportError:
+            backend = None
+        _NUMBA_STATE["backend"] = backend
+    return _NUMBA_STATE["backend"]
 
 
-def _numba_eligible(values: FloatArray, window: int, minimum: int | None, policy: str) -> bool:
-    """Return whether a rolling workload is large enough for numba."""
+def _numba_compiled_kernels() -> set[str]:
+    """Return the set of numba kernels compiled in this process."""
+    compiled: set[str] = _NUMBA_STATE.setdefault("compiled", set())
+    return compiled
+
+
+def _numba_eligible(
+    size: int,
+    window: int,
+    minimum: int | None,
+    policy: str,
+    kernel: str,
+) -> bool:
+    """Return whether a rolling workload should dispatch to ``kernel``."""
     if minimum is not None or policy != "propagate":
         return False
-    if values.size * window < _NUMBA_MIN_WORK:
-        return False
-    return not bool(np.isnan(values).any())
+    threshold = _NUMBA_COMPILED_MIN_WORK if kernel in _numba_compiled_kernels() else _NUMBA_MIN_WORK
+    return size * window >= threshold
 
 
 def _as_values(values: object) -> FloatArray:
@@ -187,6 +205,33 @@ def _window_summary(
         required = 1 if min_periods is None else min_periods
         eligible = (sizes >= span) & (counts >= required)
     return starts, sizes, counts, eligible
+
+
+def _window_growth(values: FloatArray, selected: BoolArray, starts: IntArray) -> FloatArray:
+    """Return per-window products of ``1 + values`` over selected positions.
+
+    Log-prefix sums keep this O(n) for any window.  Zero factors and the
+    parity of negative factors are tracked with count prefixes so the
+    result matches a direct product, including its sign; logs accumulate
+    ``log|factor|`` over non-zero factors so the prefixes stay finite.
+    """
+    if values.size == 0:
+        return np.empty(0, dtype=np.float64)
+    factors = 1.0 + values
+    positive = selected & (factors > 0.0)
+    negative = selected & (factors < 0.0)
+    logs = np.zeros(values.size, dtype=np.float64)
+    logs[positive] = np.log1p(values[positive])
+    logs[negative] = np.log(-factors[negative])
+    with np.errstate(over="ignore", invalid="ignore"):
+        growth = np.exp(_window_sums(logs, starts))
+    zero_counts = _window_sums((selected & (factors == 0.0)).astype(np.float64), starts)
+    negative_counts = _window_sums((selected & (factors < 0.0)).astype(np.float64), starts)
+    has_zero = zero_counts > 0
+    growth[has_zero] = 0.0
+    odd_negative = ((negative_counts % 2.0) == 1.0) & ~has_zero
+    growth[odd_negative] = -growth[odd_negative]
+    return growth
 
 
 def _mean_of(values: FloatArray, valid: BoolArray) -> float:
@@ -795,6 +840,25 @@ def rolling_alpha_beta(
     )
 
 
+def _capture_ratio(
+    left: FloatArray,
+    right: FloatArray,
+    *,
+    mask: BoolArray,
+    starts: IntArray,
+    eligible: BoolArray,
+    annualization: float,
+) -> FloatArray:
+    """Return capture ratios over masked positions for eligible windows."""
+    growth_left = _window_growth(left, mask, starts)
+    growth_right = _window_growth(right, mask, starts)
+    selected = _window_sums(mask.astype(np.float64), starts)
+    with np.errstate(invalid="ignore", divide="ignore", over="ignore"):
+        exponent = annualization / selected
+        ratio = (np.power(growth_left, exponent) - 1.0) / (np.power(growth_right, exponent) - 1.0)
+    return np.where(eligible & (selected > 0), ratio, np.nan)
+
+
 def _rolling_capture(
     left: FloatArray,
     right: FloatArray,
@@ -806,44 +870,19 @@ def _rolling_capture(
     sign: int,
 ) -> FloatArray:
     """Return a rolling capture ratio over a benchmark-conditioned subset."""
-    size = left.size
-    result = np.full(size, np.nan, dtype=np.float64)
-    if size == 0:
-        return result
-    left_rows = _padded_windows(left, window)
-    right_rows = _padded_windows(right, window)
-    for start, stop in _chunk_bounds(size):
-        indices = np.arange(start, stop, dtype=np.int64)
-        sizes, pads = _row_geometry(indices, window)
-        left_chunk = left_rows[start:stop]
-        right_chunk = right_rows[start:stop]
-        valid = ~np.isnan(left_chunk) & ~np.isnan(right_chunk)
-        invalid_counts = (~valid).sum(axis=1).astype(np.int64)
-        eligible, _counts = _row_eligibility(
-            invalid_counts,
-            sizes,
-            pads,
-            window=window,
-            min_periods=minimum,
-            nan_policy=policy,
-        )
-        if sign > 0:
-            mask = valid & (right_chunk >= 0.0)
-        elif sign < 0:
-            mask = valid & (right_chunk < 0.0)
-        else:
-            mask = valid
-        selected = mask.sum(axis=1).astype(np.int64)
-        with np.errstate(invalid="ignore", divide="ignore", over="ignore"):
-            growth_left = np.prod(np.where(mask, 1.0 + left_chunk, 1.0), axis=1)
-            growth_right = np.prod(np.where(mask, 1.0 + right_chunk, 1.0), axis=1)
-            periods = selected.astype(np.float64)
-            cagr_left = np.power(growth_left, annualization / periods) - 1.0
-            cagr_right = np.power(growth_right, annualization / periods) - 1.0
-            ratio = cagr_left / cagr_right
-        usable = eligible & (selected > 0)
-        result[start:stop] = np.where(usable, ratio, np.nan)
-    return result
+    if left.size == 0:
+        return np.empty(0, dtype=np.float64)
+    valid = ~np.isnan(left) & ~np.isnan(right)
+    starts, _sizes, _counts, eligible = _window_summary(valid, window, minimum, policy)
+    if sign > 0:
+        mask = valid & (right >= 0.0)
+    elif sign < 0:
+        mask = valid & (right < 0.0)
+    else:
+        mask = valid
+    return _capture_ratio(
+        left, right, mask=mask, starts=starts, eligible=eligible, annualization=annualization
+    )
 
 
 def rolling_capture(
@@ -880,10 +919,6 @@ def rolling_capture(
     minimum = _check_min_periods(min_periods, window_value)
     policy = _as_nan_policy(nan_policy)
     scale = _check_annualization(annualization)
-    if _numba_eligible(left, window_value, minimum, policy) and not bool(np.isnan(right).any()):
-        backend = _numba_backend()
-        if backend is not None:
-            return backend.rolling_capture_arrays(left, right, window_value, scale)
     return _rolling_capture(
         left,
         right,
@@ -1013,26 +1048,58 @@ def rolling_up_down_capture(
     minimum = _check_min_periods(min_periods, window_value)
     policy = _as_nan_policy(nan_policy)
     scale = _check_annualization(annualization)
-    up = _rolling_capture(
+    if left.size == 0:
+        return np.empty(0, dtype=np.float64)
+    valid = ~np.isnan(left) & ~np.isnan(right)
+    starts, _sizes, _counts, eligible = _window_summary(valid, window_value, minimum, policy)
+    up = _capture_ratio(
         left,
         right,
-        window_value,
-        minimum,
-        policy,
+        mask=valid & (right >= 0.0),
+        starts=starts,
+        eligible=eligible,
         annualization=scale,
-        sign=1,
     )
-    down = _rolling_capture(
+    down = _capture_ratio(
         left,
         right,
-        window_value,
-        minimum,
-        policy,
+        mask=valid & (right < 0.0),
+        starts=starts,
+        eligible=eligible,
         annualization=scale,
-        sign=-1,
     )
     with np.errstate(invalid="ignore", divide="ignore"):
         return up / down
+
+
+def _rolling_max_drawdown_numba(
+    backend: Any,
+    values: FloatArray,
+    window: int,
+    *,
+    kernel: str,
+    kind: str,
+) -> FloatArray:
+    """Run a rolling max-drawdown kernel, masking windows containing NaNs.
+
+    The kernels assume finite input.  NaNs are replaced by a neutral value
+    (0.0 returns / 1.0 prices) that cannot affect windows not containing
+    them; windows containing a NaN are then set to NaN, matching the
+    propagate policy this dispatch is restricted to.
+    """
+    kernel_fn = getattr(backend, kernel)
+    missing = np.isnan(values)
+    if not bool(missing.any()):
+        result = kernel_fn(values, window)
+    else:
+        fill = 0.0 if kind == "returns" else 1.0
+        cleaned = np.where(missing, fill, values)
+        result = kernel_fn(cleaned, window)
+        starts, _sizes = _window_starts(values.size, window)
+        nan_counts = _window_sums(missing.astype(np.float64), starts)
+        result[nan_counts > 0] = np.nan
+    _numba_compiled_kernels().add(kernel)
+    return result
 
 
 def rolling_max_drawdown(
@@ -1072,10 +1139,17 @@ def rolling_max_drawdown(
     result = np.full(values.size, np.nan, dtype=np.float64)
     if values.size == 0:
         return result
-    if series_kind == "returns" and _numba_eligible(values, window_value, minimum, policy):
+    kernel = (
+        "rolling_max_drawdown_returns"
+        if series_kind == "returns"
+        else "rolling_max_drawdown_prices"
+    )
+    if _numba_eligible(values.size, window_value, minimum, policy, kernel):
         backend = _numba_backend()
         if backend is not None:
-            return backend.rolling_max_drawdown_returns(values, window_value)
+            return _rolling_max_drawdown_numba(
+                backend, values, window_value, kernel=kernel, kind=series_kind
+            )
     rows = _padded_windows(values, window_value)
     for start, stop in _chunk_bounds(values.size):
         indices = np.arange(start, stop, dtype=np.int64)
@@ -1140,33 +1214,14 @@ def rolling_cagr(
     minimum = _check_min_periods(min_periods, window_value)
     policy = _as_nan_policy(nan_policy)
     scale = _check_annualization(annualization)
-    result = np.full(values.size, np.nan, dtype=np.float64)
     if values.size == 0:
-        return result
-    if _numba_eligible(values, window_value, minimum, policy):
-        backend = _numba_backend()
-        if backend is not None:
-            return backend.rolling_cagr_returns(values, window_value, scale)
-    rows = _padded_windows(values, window_value)
-    for start, stop in _chunk_bounds(values.size):
-        indices = np.arange(start, stop, dtype=np.int64)
-        sizes, pads = _row_geometry(indices, window_value)
-        chunk = rows[start:stop]
-        invalid_counts = np.isnan(chunk).sum(axis=1).astype(np.int64)
-        eligible, counts = _row_eligibility(
-            invalid_counts,
-            sizes,
-            pads,
-            window=window_value,
-            min_periods=minimum,
-            nan_policy=policy,
-        )
-        with np.errstate(invalid="ignore", divide="ignore", over="ignore"):
-            growth = np.prod(np.where(np.isnan(chunk), 1.0, 1.0 + chunk), axis=1)
-            periods = counts.astype(np.float64)
-            cagr = np.power(growth, scale / periods) - 1.0
-        result[start:stop] = np.where(eligible & (counts > 0), cagr, np.nan)
-    return result
+        return np.empty(0, dtype=np.float64)
+    valid = ~np.isnan(values)
+    starts, _sizes, counts, eligible = _window_summary(valid, window_value, minimum, policy)
+    growth = _window_growth(values, valid, starts)
+    with np.errstate(invalid="ignore", divide="ignore", over="ignore"):
+        cagr = np.power(growth, scale / counts.astype(np.float64)) - 1.0
+    return np.where(eligible & (counts > 0), cagr, np.nan)
 
 
 def rolling_correlation(

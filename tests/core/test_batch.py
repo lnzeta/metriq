@@ -157,6 +157,19 @@ def test_batch_matches_scalar_prices() -> None:
     _assert_matches_scalar(navs, dates, cagr_basis="periods", drawdown_baseline="explicit")
 
 
+def test_batch_numba_dispatch_matches_scalar(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Threshold-forced fused-kernel dispatch matches scalar calls."""
+    pytest.importorskip("numba")
+    monkeypatch.setattr(batch_core, "_NUMBA_MIN_WORK", 0)
+    monkeypatch.setattr(batch_core, "_NUMBA_COMPILED_MIN_WORK", 0)
+    rng = np.random.default_rng(1)
+    navs = 100.0 * np.cumprod(1.0 + rng.normal(0.0005, 0.01, (5, 300)), axis=1)
+    navs[1, 40] = np.nan
+    navs[3, 0] = np.nan
+    _assert_matches_scalar(navs, _dates(300))
+    assert "batch_row_stats" in batch_core._NUMBA_STATE.get("compiled", set())
+
+
 def test_batch_matches_scalar_returns() -> None:
     """Batch return metrics equal single-series calls, including gaps."""
     rng = np.random.default_rng(2)
@@ -336,4 +349,5 @@ def test_numba_backend_missing_falls_back(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.delitem(sys.modules, "metriq.optional.numba", raising=False)
     monkeypatch.delattr(metriq.optional, "numba", raising=False)
     monkeypatch.setitem(sys.modules, "metriq.optional.numba", None)
+    monkeypatch.delitem(batch_core._NUMBA_STATE, "backend", raising=False)
     assert batch_core._numba_backend() is None

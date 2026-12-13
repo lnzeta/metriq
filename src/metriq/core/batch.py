@@ -28,9 +28,14 @@ type CagrBasis = str
 _DEFAULT_ANNUALIZATION = 252.0
 _FPERR_TOLERANCE = 1e-14
 _MIN_OBSERVATIONS = 2
-# Elements (rows * observations) above which the fused kernel wins; the first
-# eligible call in a process pays the numba import and disk-cache load.
-_NUMBA_MIN_WORK = 1_000_000
+# Elements (rows * observations) above which the fused kernel wins on a
+# first (cold) call; that call pays the numba import and disk-cache load
+# (~0.6 s measured), so the threshold sits near the measured break-even
+# against the numpy path.  Once compiled, dispatch drops to the lower
+# compiled threshold above which the kernel already wins warm.
+_NUMBA_MIN_WORK = 4_000_000
+_NUMBA_COMPILED_MIN_WORK = 1_000_000
+_NUMBA_STATE: dict[str, Any] = {}
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -324,12 +329,14 @@ def _growth_rates(
 
 
 def _numba_backend() -> Any:
-    """Return the optional numba backend when it is installed."""
-    try:
-        from metriq.optional import numba as backend  # noqa: PLC0415
-    except ImportError:
-        return None
-    return backend
+    """Return the optional numba backend, importing it at most once."""
+    if "backend" not in _NUMBA_STATE:
+        try:
+            from metriq.optional import numba as backend  # noqa: PLC0415
+        except ImportError:
+            backend = None
+        _NUMBA_STATE["backend"] = backend
+    return _NUMBA_STATE["backend"]
 
 
 def _row_stats(
@@ -340,11 +347,13 @@ def _row_stats(
     rate: float,
 ) -> _RowStats:
     """Return per-row statistics from the fused kernel when it is eligible."""
-    backend = _numba_backend() if returns.size >= _NUMBA_MIN_WORK else None
+    compiled: set[str] = _NUMBA_STATE.setdefault("compiled", set())
+    threshold = _NUMBA_COMPILED_MIN_WORK if "batch_row_stats" in compiled else _NUMBA_MIN_WORK
+    backend = _numba_backend() if returns.size >= threshold else None
     if backend is None:
         resolved = _prices_matrix(returns) if prices is None else prices
         return _row_stats_numpy(returns, resolved, kind, drawdown_baseline, rate)
-    return _row_stats_numba(
+    stats = _row_stats_numba(
         backend,
         returns,
         returns if prices is None else prices,
@@ -352,6 +361,8 @@ def _row_stats(
         drawdown_baseline=drawdown_baseline,
         rate=rate,
     )
+    compiled.add("batch_row_stats")
+    return stats
 
 
 def _prices_matrix(returns: FloatArray) -> FloatArray:

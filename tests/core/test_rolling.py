@@ -7,6 +7,7 @@ from typing import cast
 import numpy as np
 import pytest
 
+from metriq.core import rolling as rolling_module
 from metriq.core.rolling import (
     rolling_alpha,
     rolling_alpha_beta,
@@ -421,3 +422,163 @@ def test_numba_dispatch_for_large_workloads() -> None:
     for values in cases:
         assert values.shape == returns.shape
         assert np.isfinite(values[window - 1 :]).all()
+
+
+def _naive_capture(
+    left: np.ndarray,
+    right: np.ndarray,
+    window: int,
+    *,
+    sign: int,
+    policy: str,
+    minimum: int | None,
+    annualization: float,
+) -> np.ndarray:
+    """Reference capture ratios from direct per-window products."""
+    result = np.full(left.size, np.nan)
+    for index in range(left.size):
+        start = max(0, index - window + 1)
+        seg_left = left[start : index + 1]
+        seg_right = right[start : index + 1]
+        valid = ~np.isnan(seg_left) & ~np.isnan(seg_right)
+        span = window if minimum is None else minimum
+        if seg_left.size < span:
+            continue
+        if policy == "propagate" and not valid.all():
+            continue
+        if policy == "omit":
+            required = 1 if minimum is None else minimum
+            if int(valid.sum()) < required:
+                continue
+        if sign > 0:
+            mask = valid & (seg_right >= 0.0)
+        elif sign < 0:
+            mask = valid & (seg_right < 0.0)
+        else:
+            mask = valid
+        if not mask.any():
+            continue
+        with np.errstate(invalid="ignore", divide="ignore", over="ignore"):
+            growth_left = np.prod(1.0 + seg_left[mask])
+            growth_right = np.prod(1.0 + seg_right[mask])
+            exponent = annualization / int(mask.sum())
+            result[index] = (growth_left**exponent - 1.0) / (growth_right**exponent - 1.0)
+    return result
+
+
+def _naive_cagr(
+    values: np.ndarray,
+    window: int,
+    *,
+    policy: str,
+    minimum: int | None,
+    annualization: float,
+) -> np.ndarray:
+    """Reference rolling CAGRs from direct per-window products."""
+    result = np.full(values.size, np.nan)
+    for index in range(values.size):
+        start = max(0, index - window + 1)
+        segment = values[start : index + 1]
+        valid = ~np.isnan(segment)
+        span = window if minimum is None else minimum
+        if segment.size < span:
+            continue
+        if policy == "propagate" and not valid.all():
+            continue
+        if policy == "omit":
+            required = 1 if minimum is None else minimum
+            if int(valid.sum()) < required:
+                continue
+        periods = int(valid.sum()) if policy == "omit" else segment.size
+        if periods == 0:
+            continue
+        with np.errstate(invalid="ignore", divide="ignore", over="ignore"):
+            result[index] = np.prod(1.0 + segment[valid]) ** (annualization / periods) - 1.0
+    return result
+
+
+def _naive_rolling_max_drawdown(values: np.ndarray, window: int, *, kind: str) -> np.ndarray:
+    """Reference rolling max drawdowns over full propagate windows."""
+    result = np.full(values.size, np.nan)
+    for index in range(window - 1, values.size):
+        segment = values[index - window + 1 : index + 1]
+        if np.isnan(segment).any():
+            continue
+        path = np.concatenate(([1.0], np.cumprod(1.0 + segment))) if kind == "returns" else segment
+        peaks = np.maximum.accumulate(path)
+        result[index] = np.min(path / peaks - 1.0)
+    return result
+
+
+def test_capture_and_cagr_match_direct_products() -> None:
+    """Prefix-sum growth matches naive products, sign and zeros included.
+
+    Regression coverage for the O(n) log-prefix rewrite: zero and negative
+    growth factors, NaNs, both missing-value policies, and min_periods.
+    """
+    rng = np.random.default_rng(11)
+    for _trial in range(12):
+        size = int(rng.integers(6, 30))
+        window = int(rng.integers(1, 6))
+        left = rng.normal(0.0, 0.3, size)
+        right = rng.normal(0.0, 0.3, size)
+        left[0] = np.nan
+        right[1] = np.nan
+        left[2] = -1.5
+        right[2] = -1.0
+        left[-1] = -1.0
+        for policy in ("propagate", "omit"):
+            for minimum in (None, 1, window):
+                for sign, fn in (
+                    (0, rolling_capture),
+                    (1, rolling_up_capture),
+                    (-1, rolling_down_capture),
+                ):
+                    _assert_matches(
+                        fn(
+                            left,
+                            right,
+                            window,
+                            annualization=252.0,
+                            nan_policy=policy,
+                            min_periods=minimum,
+                        ),
+                        _naive_capture(
+                            left,
+                            right,
+                            window,
+                            sign=sign,
+                            policy=policy,
+                            minimum=minimum,
+                            annualization=252.0,
+                        ),
+                    )
+                _assert_matches(
+                    rolling_cagr(
+                        left, window, annualization=252.0, nan_policy=policy, min_periods=minimum
+                    ),
+                    _naive_cagr(left, window, policy=policy, minimum=minimum, annualization=252.0),
+                )
+
+
+def test_numba_max_drawdown_dispatch_matches_numpy(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Threshold-forced numba dispatch matches naive windows, NaNs masked."""
+    pytest.importorskip("numba")
+    monkeypatch.setattr(rolling_module, "_NUMBA_MIN_WORK", 0)
+    monkeypatch.setattr(rolling_module, "_NUMBA_COMPILED_MIN_WORK", 0)
+    rng = np.random.default_rng(5)
+    returns = rng.normal(0.0, 0.05, 40)
+    returns[3] = np.nan
+    returns[17] = np.nan
+    prices = 100.0 * np.cumprod(1.0 + rng.normal(0.0, 0.05, 40))
+    prices[9] = np.nan
+    for values, kind in ((returns, "returns"), (prices, "prices")):
+        _assert_matches(
+            rolling_max_drawdown(values, 5, kind=kind),
+            _naive_rolling_max_drawdown(values, 5, kind=kind),
+        )
+    compiled = rolling_module._numba_compiled_kernels()
+    assert "rolling_max_drawdown_returns" in compiled
+    assert "rolling_max_drawdown_prices" in compiled
