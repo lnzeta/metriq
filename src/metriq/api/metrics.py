@@ -24,6 +24,7 @@ from metriq.core.types import (
     as_datetime64_ns,
     as_float64_1d,
     as_kind,
+    as_scalar_float,
     detect_kind,
 )
 
@@ -57,8 +58,8 @@ METRIC_NAMES = tuple(METRIC_FUNCTIONS)
 
 def _normalize_rf(rf: object, n_obs: int) -> RfValue:
     """Validate and freeze a scalar or per-period risk-free rate."""
-    if np.isscalar(rf):
-        scalar = float(np.asarray(rf, dtype=np.float64).item())
+    if np.isscalar(rf) or (isinstance(rf, np.ndarray) and rf.ndim == 0):
+        scalar = as_scalar_float(rf, name="rf")
         if not np.isfinite(scalar):
             msg = f"rf must be finite, got {scalar}"
             raise ValueError(msg)
@@ -147,7 +148,7 @@ class Metrics:
             order="C",
         )
         kind = as_kind(self.kind)
-        annualization = float(self.annualization)
+        annualization = as_scalar_float(self.annualization, name="annualization")
         if not np.isfinite(annualization) or annualization <= 0:
             msg = f"annualization must be finite and positive, got {annualization}"
             raise ValueError(msg)

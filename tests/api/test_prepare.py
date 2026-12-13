@@ -252,6 +252,40 @@ def test_excess_returns_view_is_read_only_and_cache_safe() -> None:
     assert prepared.excess_returns() is excess
 
 
+def test_scalar_parameters_reject_bool_and_string() -> None:
+    """annualization/rf reject bool/str; a 0-d array rf is a valid scalar."""
+    dates = make_dates(3)
+    values = [100.0, 101.0, 102.0]
+    truthy = True
+    with pytest.raises(TypeError, match="annualization must be a numeric scalar"):
+        mq.metrics(values, dates=dates, annualization=cast("float", "252"))
+    with pytest.raises(TypeError, match="annualization must be a numeric scalar"):
+        mq.metrics(values, dates=dates, annualization=cast("float", truthy))
+    with pytest.raises(TypeError, match="rf must be a numeric scalar"):
+        mq.metrics(values, dates=dates, rf=cast("float", "0.05"))
+    with pytest.raises(TypeError, match="rf must be a numeric scalar"):
+        mq.metrics(values, dates=dates, rf=cast("float", truthy))
+    scalar = mq.metrics(values, dates=dates, rf=np.array(0.05))
+    plain = mq.metrics(values, dates=dates, rf=0.05)
+    assert scalar.rf == plain.rf
+
+
+def test_masked_array_inputs_are_rejected() -> None:
+    """Masked observations are never silently unmasked into real data."""
+    masked = np.ma.masked_array([100.0, 101.0, 102.0], mask=[True, False, False])
+    with pytest.raises(TypeError, match="MaskedArray"):
+        mq.metrics(masked, dates=make_dates(3), kind="prices")
+    masked_dates = np.ma.masked_array(make_dates(3), mask=[True, False, False])
+    with pytest.raises(TypeError, match="MaskedArray"):
+        mq.metrics([100.0, 101.0, 102.0], dates=masked_dates, kind="prices")
+
+
+def test_epoch_day_overflow_is_value_error() -> None:
+    """Epoch days beyond datetime64[ns] raise ValueError, not OverflowError."""
+    with pytest.raises(ValueError, match="out of range"):
+        mq.metrics([100.0, 101.0, 102.0], dates=np.array([200000, 200001, 200002]))
+
+
 def test_pandas_input_rejects_explicit_dates() -> None:
     """Dates are taken from the index, never supplied separately."""
     series = pd.Series([1.0, 2.0], index=pd.date_range("2024-01-01", periods=2))

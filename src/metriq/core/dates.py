@@ -316,6 +316,9 @@ def shift_months(dates: object, months: int) -> DateArray:
     Returns:
         The shifted dates as ``datetime64[ns]``.
     """
+    if isinstance(months, bool) or not isinstance(months, (int, np.integer)):
+        msg = f"months must be an integer, got {months!r}"
+        raise TypeError(msg)
     normalized = as_datetime64_ns(dates, allow_empty=True)
     month_index = _month_index(normalized)
     day_of_month = _as_days(normalized) - _as_days(period_start(normalized, "month"))

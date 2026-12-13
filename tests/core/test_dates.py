@@ -207,6 +207,16 @@ def test_shift_months_clamps_day_of_month() -> None:
     assert shift_months([], 1).size == 0
 
 
+def test_shift_months_rejects_non_integer_months() -> None:
+    """Fractional/bool/string month shifts are TypeErrors, not truncations."""
+    dates = np.array(["2024-01-15"], dtype="datetime64[D]")
+    truthy = True
+    with pytest.raises(TypeError, match="months must be an integer"):
+        shift_months(dates, cast("int", 1.5))
+    with pytest.raises(TypeError, match="months must be an integer"):
+        shift_months(dates, cast("int", truthy))
+
+
 def test_infer_annualization_aliases() -> None:
     """Daily aliases annualize from the calendar frequency."""
     daily = np.array(["2024-01-01", "2024-01-02", "2024-01-03"], dtype="datetime64[D]")

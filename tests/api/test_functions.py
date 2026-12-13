@@ -93,12 +93,17 @@ def test_window_methods_cover_since_and_months(prepared: mq.Metrics) -> None:
     assert np.isfinite(prepared.window_cagr(months=3))
 
 
-def test_scalar_rf_metrics_reject_series(prepared: mq.Metrics) -> None:
-    """Metrics whose core accepts only a scalar rf reject a per-period series."""
+def test_scalar_rf_metrics_aggregate_series(prepared: mq.Metrics) -> None:
+    """Total-return metrics aggregate a per-period rf series by its sum."""
     rf = np.full(prepared.n_obs, 0.01)
+    scalar = mq.metrics(
+        prepared.values,
+        dates=prepared.dates,
+        kind=prepared.kind,
+        rf=float(rf.sum()),
+    )
     for name in ("recovery_factor", "serenity_index", "ulcer_performance_index"):
-        with pytest.raises(TypeError, match="scalar risk-free"):
-            getattr(prepared, name)(rf=rf)
+        assert getattr(prepared, name)(rf=rf) == pytest.approx(getattr(scalar, name)())
 
 
 def test_annualize_false_returns_period_values(prepared: mq.Metrics) -> None:
@@ -281,6 +286,27 @@ def test_internal_resolvers_cover_raw_and_invalid_inputs(prepared: mq.Metrics) -
         prepared, raw, 5, benchmark_dates=prepared.dates, benchmark_kind="returns"
     )
     np.testing.assert_allclose(fallback, explicit, equal_nan=True)
+
+
+def test_functions_validate_and_honour_instance_overrides(prepared: mq.Metrics) -> None:
+    """Supplied dates/kind must match; annualization override is honoured.
+
+    Regression: ``_resolve`` silently discarded dates/kind/annualization/name.
+    """
+    base = internal_functions.sharpe(prepared)
+    overridden = internal_functions.sharpe(prepared, annualization=999.0)
+    assert overridden == pytest.approx(base * np.sqrt(999.0 / prepared.annualization))
+    assert internal_functions.sharpe(prepared, dates=prepared.dates) == pytest.approx(base)
+    assert internal_functions.sharpe(prepared, kind=prepared.kind) == pytest.approx(base)
+    assert internal_functions.sharpe(prepared, name="other") == pytest.approx(base)
+    shifted = prepared.dates + np.timedelta64(1, "D")
+    with pytest.raises(ValueError, match="dates do not match"):
+        internal_functions.sharpe(prepared, dates=shifted)
+    other_kind = "returns" if prepared.kind == "prices" else "prices"
+    with pytest.raises(ValueError, match="does not match"):
+        internal_functions.sharpe(prepared, kind=other_kind)
+    with pytest.raises(ValueError, match="kind must be"):
+        internal_functions.sharpe(prepared, kind="bogus")
 
 
 def test_internal_resolver_reraises_unrelated_benchmark_errors(prepared: mq.Metrics) -> None:

@@ -31,6 +31,7 @@ from metriq.core.types import (
     as_datetime64_ns,
     as_float64_1d,
     as_kind,
+    as_scalar_float,
 )
 
 type ZeroRisk = Literal["nan", "inf"]
@@ -70,7 +71,8 @@ def _as_cagr_basis(basis: str) -> CagrBasis:
 
 def _as_confidence(confidence: float) -> float:
     """Normalize and validate a VaR confidence level."""
-    value = confidence / 100.0 if confidence > 1 else confidence
+    numeric = as_scalar_float(confidence, name="confidence")
+    value = numeric / 100.0 if numeric > 1 else numeric
     if not 0 < value < 1:
         msg = f"confidence must be in (0, 1) or (0, 100), got {confidence}"
         raise ValueError(msg)

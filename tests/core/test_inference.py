@@ -310,6 +310,13 @@ def test_probabilistic_sharpe_ratio_matches_metric() -> None:
     assert np.isnan(probabilistic_sharpe_ratio([0.01]))
 
 
+def test_sharpe_confidence_interval_rejects_bool_lags() -> None:
+    """A boolean lag count is rejected instead of passing as one lag."""
+    truthy = True
+    with pytest.raises(ValueError, match="n_lags must be a non-negative integer"):
+        sharpe_confidence_interval(RETURNS, method="hac", n_lags=cast("int", truthy))
+
+
 def test_result_bundles_are_frozen() -> None:
     """The result bundles are immutable value objects."""
     result = sharpe_confidence_interval(RETURNS)

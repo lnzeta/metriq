@@ -78,6 +78,10 @@ def montecarlo_paths(
     if not np.isfinite(values).all():
         msg = "returns must contain only finite values"
         raise ValueError(msg)
+    if isinstance(sims, bool) or not isinstance(sims, (int, np.integer)):
+        msg = f"sims must be an integer, got {sims!r}"
+        raise TypeError(msg)
+    sims = int(sims)
     if sims < 1:
         msg = f"sims must be at least 1, got {sims}"
         raise ValueError(msg)

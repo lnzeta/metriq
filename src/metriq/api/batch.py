@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 import numpy as np
 
 from metriq.core.batch import BatchMetrics, batch_metrics
-from metriq.core.types import as_float64_2d, as_kind, detect_kind
+from metriq.core.types import as_float64_2d, as_kind, as_scalar_float, detect_kind
 
 if TYPE_CHECKING:
     from metriq.core.drawdown import BaselinePolicy
@@ -50,9 +50,12 @@ def batch(
         ValueError: If the matrix, dates, prices, or options are invalid.
     """
     array = as_float64_2d(navs, name="navs")
-    if not np.isscalar(rf):
+    try:
+        rf_value = as_scalar_float(rf, name="rf")
+    except TypeError as exc:
         msg = "batch rf must be a scalar"
-        raise TypeError(msg)
+        raise TypeError(msg) from exc
+    annualization_value = as_scalar_float(annualization, name="annualization")
     resolved = detect_kind(array) if kind == "auto" else as_kind(kind)
     if resolved == "prices":
         observed = array[~np.isnan(array)]
@@ -63,8 +66,8 @@ def batch(
         array,
         dates,
         kind=resolved,
-        annualization=annualization,
-        rf=float(cast("float", rf)),
+        annualization=annualization_value,
+        rf=rf_value,
         annualize=annualize,
         cagr_basis=cagr_basis,
         drawdown_baseline=drawdown_baseline,

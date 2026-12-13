@@ -115,6 +115,9 @@ def _validate_confidence(confidence: float) -> float:
 
 def _validate_lags(n_lags: int) -> int:
     """Return a non-negative integer lag count."""
+    if isinstance(n_lags, (bool, np.bool_)):
+        msg = f"n_lags must be a non-negative integer, got {n_lags!r}"
+        raise ValueError(msg)  # noqa: TRY004
     try:
         lags = int(n_lags)
     except (TypeError, ValueError) as error:

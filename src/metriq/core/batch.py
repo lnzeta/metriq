@@ -21,6 +21,7 @@ from metriq.core.types import (
     as_datetime64_ns,
     as_float64_2d,
     as_kind,
+    as_scalar_float,
 )
 
 type CagrBasis = str
@@ -193,6 +194,8 @@ def batch_metrics(
     """
     series_kind = as_kind(kind)
     array = as_float64_2d(navs, name="navs")
+    annualization = as_scalar_float(annualization, name="annualization")
+    rf = as_scalar_float(rf, name="rf")
     dates_array = as_datetime64_ns(dates, n_obs=array.shape[1])
     if cagr_basis not in {"calendar", "periods"}:
         msg = f"cagr_basis must be 'calendar' or 'periods', got {cagr_basis!r}"

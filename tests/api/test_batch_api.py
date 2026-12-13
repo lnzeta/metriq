@@ -148,6 +148,16 @@ def test_batch_rejects_series_rf() -> None:
         mq.batch(PRICES.reshape(1, -1), dates, kind="prices", rf=cast("float", [0.01]))
 
 
+def test_batch_rejects_non_numeric_scalars() -> None:
+    """Batch rf/annualization reject bool and string scalars."""
+    dates = make_dates(PRICES.size)
+    truthy = True
+    with pytest.raises(TypeError, match="batch rf must be a scalar"):
+        mq.batch(PRICES.reshape(1, -1), dates, rf=cast("float", truthy))
+    with pytest.raises(TypeError, match="annualization must be a numeric scalar"):
+        mq.batch(PRICES.reshape(1, -1), dates, annualization=cast("float", "252"))
+
+
 def test_batch_rejects_invalid_matrix_and_dates() -> None:
     """Shapes, missing rows, and date lengths are validated strictly."""
     dates = make_dates(3)

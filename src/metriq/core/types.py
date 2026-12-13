@@ -49,6 +49,9 @@ def as_float64_1d(
         ValueError: If the input is not 1D, contains infinity, is empty while
             disallowed, or is entirely NaN while disallowed.
     """
+    if isinstance(values, np.ma.MaskedArray):
+        msg = f"{name} must be a plain numpy array, got MaskedArray"
+        raise TypeError(msg)
     array = np.asarray(values)
     if array.ndim != 1:
         msg = f"{name} must be 1D, got shape {array.shape}"
@@ -84,6 +87,9 @@ def as_float64_2d(values: object, *, name: str = "values") -> FloatArray:
         ValueError: If the input is not 2D, has no rows or columns, contains
             infinity, or has an entirely NaN row.
     """
+    if isinstance(values, np.ma.MaskedArray):
+        msg = f"{name} must be a plain numpy array, got MaskedArray"
+        raise TypeError(msg)
     array = np.asarray(values)
     if array.ndim != 2:  # noqa: PLR2004
         msg = f"{name} must be 2D, got shape {array.shape}"
@@ -132,6 +138,9 @@ def as_datetime64_ns(
         ValueError: If the input is not 1D, empty while disallowed, contains
             NaT, has the wrong length, or is not strictly increasing.
     """
+    if isinstance(dates, np.ma.MaskedArray):
+        msg = f"{name} must be a plain numpy array, got MaskedArray"
+        raise TypeError(msg)
     array = np.asarray(dates)
     if array.ndim != 1:
         msg = f"{name} must be 1D, got shape {array.shape}"
@@ -141,13 +150,7 @@ def as_datetime64_ns(
             return np.empty(0, dtype="datetime64[ns]")
         msg = f"{name} must not be empty"
         raise ValueError(msg)
-    if array.dtype.kind == "M":
-        result = array.astype("datetime64[ns]")
-    elif array.dtype.kind in "iu":
-        result = array.astype(np.int64).astype("datetime64[D]").astype("datetime64[ns]")
-    else:
-        msg = f"{name} must be datetime64 or integer epoch days, got {array.dtype}"
-        raise TypeError(msg)
+    result = _convert_to_datetime64_ns(array, name)
     if np.isnat(result).any():
         msg = f"{name} must not contain NaT"
         raise ValueError(msg)
@@ -162,6 +165,61 @@ def as_datetime64_ns(
         msg = f"{name} must be strictly increasing without duplicates"
         raise ValueError(msg)
     return np.ascontiguousarray(result)
+
+
+def _convert_to_datetime64_ns(array: np.ndarray, name: str) -> DateArray:
+    """Convert a datetime64/integer array to ``datetime64[ns]``.
+
+    Raises:
+        TypeError: If the dtype is neither datetime64 nor integer.
+        ValueError: If the converted dates fall outside the ns range.
+    """
+    if array.dtype.kind == "M":
+        try:
+            return np.asarray(array.astype("datetime64[ns]"))
+        except OverflowError as exc:
+            msg = f"{name} out of range for datetime64[ns] (1678-2262)"
+            raise ValueError(msg) from exc
+    if array.dtype.kind in "iu":
+        if array.dtype.kind == "u" and bool((array > np.iinfo(np.int64).max).any()):
+            msg = f"{name} out of range for datetime64[ns] (1678-2262)"
+            raise ValueError(msg)
+        try:
+            converted = array.astype(np.int64).astype("datetime64[D]").astype("datetime64[ns]")
+        except OverflowError as exc:
+            msg = f"{name} out of range for datetime64[ns] (1678-2262)"
+            raise ValueError(msg) from exc
+        return np.asarray(converted)
+    msg = f"{name} must be datetime64 or integer epoch days, got {array.dtype}"
+    raise TypeError(msg)
+
+
+def as_scalar_float(value: object, *, name: str = "value") -> float:
+    """Convert a numeric scalar to ``float``.
+
+    Accepts Python/numpy integer and floating scalars and 0-d arrays.
+    Booleans, strings, complex values, masked arrays, and non-scalar
+    arrays are rejected with ``TypeError`` instead of silently coercing
+    (``float(True)``, ``float("0.05")``) at scalar parameters.
+
+    Args:
+        value: Candidate scalar.
+        name: Input name used in error messages.
+
+    Returns:
+        The scalar as a Python float.
+
+    Raises:
+        TypeError: If the value is not an integer/floating scalar or 0-d array.
+    """
+    if isinstance(value, np.ma.MaskedArray):
+        msg = f"{name} must be a plain numpy array, got MaskedArray"
+        raise TypeError(msg)
+    array = np.asarray(value)
+    if array.ndim != 0 or array.dtype.kind not in "iuf":
+        msg = f"{name} must be a numeric scalar, got {value!r}"
+        raise TypeError(msg)
+    return float(array.item())
 
 
 def as_kind(kind: str) -> Kind:
@@ -202,6 +260,9 @@ def detect_kind(values: object) -> Kind:
         TypeError: If the input dtype is not integer or floating point.
         ValueError: If the input is not 1D/2D or is entirely NaN.
     """
+    if isinstance(values, np.ma.MaskedArray):
+        msg = "values must be a plain numpy array, got MaskedArray"
+        raise TypeError(msg)
     array = np.asarray(values)
     if array.dtype.kind not in "iuf":
         msg = f"values must be integer or floating dtype, got {array.dtype}"

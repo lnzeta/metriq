@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 import numpy as np
 import pytest
 
@@ -63,6 +65,13 @@ def test_paths_reject_nonpositive_sims(sims: int) -> None:
     """At least the original path must be requested."""
     with pytest.raises(ValueError, match="sims must be at least 1"):
         montecarlo_paths(RETURNS, sims=sims)
+
+
+@pytest.mark.parametrize("sims", [2.5, True, "3"])
+def test_paths_reject_non_integer_sims(sims: object) -> None:
+    """Non-integer sims counts are TypeErrors, not downstream accidents."""
+    with pytest.raises(TypeError, match="sims must be an integer"):
+        montecarlo_paths(RETURNS, sims=cast("int", sims))
 
 
 def test_paths_reject_invalid_returns() -> None:

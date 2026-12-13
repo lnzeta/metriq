@@ -1,8 +1,10 @@
 """Canonical pure functions of the official API.
 
-Every function accepts either a :class:`~metriq.api.prepared.Metrics`
-instance or raw values plus dates.  The :class:`Metrics` methods are thin
-wrappers around these functions, so the two entry points can never drift.
+Every function accepts a :class:`~metriq.api.metrics.Metrics` instance.
+Supplied ``dates``/``kind`` must match the instance; ``annualization``,
+``rf``, and ``name`` override the instance values when supplied.  The
+:class:`Metrics` methods are thin wrappers around these functions, so the
+two entry points can never drift.
 """
 
 from __future__ import annotations
@@ -20,6 +22,12 @@ from metriq.core import periods as core_periods
 from metriq.core import returns as core_returns
 from metriq.core import risk as core_risk
 from metriq.core import rolling as core_rolling
+from metriq.core.types import (
+    as_datetime64_ns,
+    as_float64_1d,
+    as_kind,
+    as_scalar_float,
+)
 
 if TYPE_CHECKING:
     from metriq.api.metrics import Metrics
@@ -32,11 +40,29 @@ _DEFAULT_ANNUALIZATION = 252.0
 def _scalar_rf(data: Metrics, rf: float | object | None) -> float:
     """Return a finite scalar risk-free rate for scalar-only core metrics."""
     value = data.rf if rf is None else rf
-    array = np.asarray(value, dtype=np.float64)
-    if array.ndim != 0:
+    try:
+        return as_scalar_float(value, name="rf")
+    except TypeError as exc:
         msg = "this metric requires a scalar risk-free rate"
-        raise TypeError(msg)
-    return float(array.item())
+        raise TypeError(msg) from exc
+
+
+def _aggregate_rf(data: Metrics, rf: float | object | None) -> float:
+    """Return the scalar risk-free aggregate for total-return-based metrics.
+
+    These metrics subtract ``rf`` from a summed/compounded total.  A scalar
+    rate passes through; a per-period series aggregates to its sum (NaN
+    when any rate is missing), so array-``rf`` series compute a value
+    instead of failing the whole ``compute()`` sweep.
+    """
+    value = data.rf if rf is None else rf
+    if np.asarray(value).ndim == 0:
+        return _scalar_rf(data, rf)
+    rates = as_float64_1d(value, name="rf", allow_all_nan=True)
+    if rates.size != data.n_obs:
+        msg = f"rf length {rates.size} does not match values length {data.n_obs}"
+        raise ValueError(msg)
+    return float(np.sum(rates))
 
 
 def _per_period_rf(data: Metrics, rf: float | object | None) -> float:
@@ -59,22 +85,46 @@ def _resolve(
     rf: float | object | None,
     name: str | None,
 ) -> Metrics:
-    """Normalize a ``Metrics`` input, applying an optional risk-free override."""
-    del dates, kind, annualization, name
+    """Validate overrides against a ``Metrics`` instance and apply them.
+
+    ``dates`` and ``kind`` must match the instance when supplied;
+    ``annualization``, ``rf``, and ``name`` override the instance values
+    (rebuilding it) when supplied and different.
+    """
     from metriq.api.metrics import Metrics  # noqa: PLC0415
 
     if not isinstance(data, Metrics):
         msg = f"expected a Metrics instance, got {type(data).__name__}"
         raise TypeError(msg)
-    if rf is None:
+    if dates is not None:
+        tz = getattr(dates, "tz", None)
+        if tz is not None:
+            msg = f"dates must be timezone-naive, got {tz}"
+            raise ValueError(msg)
+        normalized = as_datetime64_ns(dates, n_obs=data.n_obs)
+        if not np.array_equal(normalized, data.dates):
+            msg = "dates do not match the Metrics instance dates"
+            raise ValueError(msg)
+    if kind != "auto":
+        resolved_kind = as_kind(kind)
+        if resolved_kind != data.kind:
+            msg = f"kind {resolved_kind!r} does not match the Metrics instance kind {data.kind!r}"
+            raise ValueError(msg)
+    annualization_value = (
+        data.annualization
+        if annualization is None
+        else as_scalar_float(annualization, name="annualization")
+    )
+    name_value = data.name if name is None else name
+    if rf is None and annualization_value == data.annualization and name_value == data.name:
         return data
     return Metrics._create(  # noqa: SLF001
         data.values,
         data.dates,
         data.kind,
-        annualization=data.annualization,
-        rf=rf,
-        name=data.name,
+        annualization=annualization_value,
+        rf=data.rf if rf is None else rf,
+        name=name_value,
     )
 
 
@@ -1539,7 +1589,7 @@ def recovery_factor(
 ) -> float:
     """Return the recovery factor."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=rf, name=name)
-    return core_metrics.recovery_factor(prepared.returns(), _scalar_rf(prepared, rf))
+    return core_metrics.recovery_factor(prepared.returns(), _aggregate_rf(prepared, rf))
 
 
 def ulcer_index(
@@ -1661,7 +1711,7 @@ def kappa_ratio(
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=rf, name=name)
     return core_metrics.kappa_ratio(
         prepared.returns(),
-        _scalar_rf(prepared, rf),
+        prepared.rf,
         annualization=prepared.annualization,
         order=order,
         annualize=annualize,
@@ -1679,7 +1729,7 @@ def serenity_index(
 ) -> float:
     """Return the Serenity Index."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=rf, name=name)
-    return core_metrics.serenity_index(prepared.returns(), _scalar_rf(prepared, rf))
+    return core_metrics.serenity_index(prepared.returns(), _aggregate_rf(prepared, rf))
 
 
 def window_return(
@@ -1818,7 +1868,7 @@ def ulcer_performance_index(
 ) -> float:
     """Return the Ulcer Performance Index."""
     prepared = _resolve(data, dates, kind=kind, annualization=annualization, rf=rf, name=name)
-    return core_metrics.ulcer_performance_index(prepared.returns(), _scalar_rf(prepared, rf))
+    return core_metrics.ulcer_performance_index(prepared.returns(), _aggregate_rf(prepared, rf))
 
 
 def risk_adjusted_return(

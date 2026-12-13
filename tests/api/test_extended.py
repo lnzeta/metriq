@@ -487,6 +487,26 @@ def test_benchmark_declared_returns_keep_their_semantics() -> None:
     assert prepared.compare(price_benchmark).beta() == pytest.approx(expected_beta_p)
 
 
+def test_array_rf_compute_sweep_completes() -> None:
+    """Array-rf series compute every registry metric (no wholesale failure).
+
+    Regression: recovery_factor/serenity_index/ulcer_performance_index
+    required a scalar rf and aborted ``to_dict()`` for series-rf objects.
+    The series aggregates to its sum, matching the scalar-rf object.
+    """
+    returns = _returns()
+    dates = _dates(returns.size)
+    series_rf = np.full(returns.size, 0.05 / returns.size)
+    prepared = mq.metrics(returns, dates=dates, kind="returns", rf=series_rf)
+    scalar = mq.metrics(returns, dates=dates, kind="returns", rf=0.05)
+
+    result = prepared.compute(eager=True).to_dict()
+    expected_keys = set(scalar.compute(eager=True).to_dict())
+    assert set(result) == expected_keys
+    for name in ("recovery_factor", "serenity_index", "ulcer_performance_index"):
+        assert result[name] == pytest.approx(getattr(scalar, name)(), rel=1e-9, abs=1e-12)
+
+
 def test_benchmark_rolling_matches_functions_layer() -> None:
     """BenchmarkMetrics rolling runs on stored alignment with identical values.
 

@@ -14,7 +14,7 @@ from functools import partial
 
 import numpy as np
 
-from metriq.core.types import FloatArray
+from metriq.core.types import FloatArray, as_scalar_float
 
 type ScalarMetric = Callable[[FloatArray, FloatArray | None], float]
 
@@ -39,6 +39,9 @@ def _as_values(values: object) -> FloatArray:
         TypeError: If the dtype is not integer or floating point.
         ValueError: If the input is not 1D or 2D or contains infinity.
     """
+    if isinstance(values, np.ma.MaskedArray):
+        msg = "values must be a plain numpy array, got MaskedArray"
+        raise TypeError(msg)
     array = np.asarray(values)
     if array.ndim not in (1, 2):
         msg = f"values must be 1D or 2D, got shape {array.shape}"
@@ -65,7 +68,7 @@ def _as_confidence(beta: float) -> float:
     Raises:
         ValueError: If the level is not finite or lies outside ``[0, 1]``.
     """
-    value = float(beta)
+    value = as_scalar_float(beta, name="beta")
     if not math.isfinite(value) or value < 0.0 or value > 1.0:
         msg = f"beta must be finite and between 0 and 1, got {value!r}"
         raise ValueError(msg)
