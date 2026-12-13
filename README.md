@@ -145,7 +145,7 @@ comparison.risk_decomposition()  # systematic / specific / total annualized risk
 comparison.systematic_risk()
 comparison.specific_risk()
 comparison.total_risk()
-comparison.bull_beta()  # beta in non-negative benchmark periods
+comparison.bull_beta()  # beta in positive benchmark periods
 comparison.bear_beta()  # beta in negative benchmark periods
 comparison.timing_ratio()  # bull_beta / bear_beta
 

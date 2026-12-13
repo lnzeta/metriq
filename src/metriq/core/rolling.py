@@ -875,7 +875,7 @@ def _rolling_capture(
     valid = ~np.isnan(left) & ~np.isnan(right)
     starts, _sizes, _counts, eligible = _window_summary(valid, window, minimum, policy)
     if sign > 0:
-        mask = valid & (right >= 0.0)
+        mask = valid & (right > 0.0)
     elif sign < 0:
         mask = valid & (right < 0.0)
     else:
@@ -939,7 +939,7 @@ def rolling_up_capture(
     nan_policy: str = "propagate",
     min_periods: int | None = None,
 ) -> FloatArray:
-    """Calculate rolling capture over non-negative benchmark periods.
+    """Calculate rolling capture over positive benchmark periods.
 
     Args:
         returns: Per-period simple returns.
@@ -952,7 +952,7 @@ def rolling_up_capture(
 
     Returns:
         A float64 array aligned with ``returns``; windows without a
-        non-negative benchmark observation are ``nan``.
+        positive benchmark observation are ``nan``.
 
     Raises:
         ValueError: If the inputs differ in length or an option is invalid.
@@ -1055,7 +1055,7 @@ def rolling_up_down_capture(
     up = _capture_ratio(
         left,
         right,
-        mask=valid & (right >= 0.0),
+        mask=valid & (right > 0.0),
         starts=starts,
         eligible=eligible,
         annualization=scale,

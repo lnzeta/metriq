@@ -151,11 +151,11 @@ def test_rolling_capture_known_values() -> None:
     )
 
 
-def test_rolling_capture_treats_zero_benchmark_as_up() -> None:
-    """A zero benchmark belongs to the up-market subset."""
+def test_rolling_capture_excludes_zero_benchmark_periods() -> None:
+    """A zero benchmark belongs to neither subset (upstream conditioning)."""
     returns = np.array([0.10, -0.02])
     benchmark = np.array([0.0, -0.01])
-    assert np.isinf(rolling_up_capture(returns, benchmark, 2, annualization=2.0)[-1])
+    assert np.isnan(rolling_up_capture(returns, benchmark, 2, annualization=2.0)[-1])
     expected_down = (-0.0396) / (-0.0199)
     assert rolling_down_capture(returns, benchmark, 2, annualization=2.0)[-1] == pytest.approx(
         expected_down
@@ -457,7 +457,7 @@ def _naive_capture(
         if not _naive_eligible(valid, window=window, policy=policy, minimum=minimum):
             continue
         if sign > 0:
-            mask = valid & (seg_right >= 0.0)
+            mask = valid & (seg_right > 0.0)
         elif sign < 0:
             mask = valid & (seg_right < 0.0)
         else:
@@ -558,6 +558,18 @@ def test_capture_and_cagr_match_direct_products() -> None:
                     ),
                     _naive_cagr(left, window, policy=policy, minimum=minimum, annualization=252.0),
                 )
+
+
+def test_rolling_up_capture_excludes_zero_benchmark_periods() -> None:
+    """Rolling up-capture conditions on strictly positive benchmark periods."""
+    returns = np.array([0.05, 0.02, -0.01, 0.03, 0.01])
+    benchmark = np.array([0.0, 0.01, -0.02, 0.005, 0.0])
+    _assert_matches(
+        rolling_up_capture(returns, benchmark, 5, annualization=252.0),
+        _naive_capture(
+            returns, benchmark, 5, sign=1, policy="propagate", minimum=None, annualization=252.0
+        ),
+    )
 
 
 def test_numba_max_drawdown_dispatch_matches_numpy(

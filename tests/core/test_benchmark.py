@@ -14,6 +14,7 @@ from metriq.core.benchmark import (
     alpha_beta,
     batting_average,
     beta_fragility_heuristic,
+    bull_beta,
     capture,
     down_alpha_beta,
     down_capture,
@@ -32,6 +33,30 @@ if TYPE_CHECKING:
 
 _ANNUALIZATION = 252.0
 _NAN = float("nan")
+
+
+def test_capture_and_bull_beta_exclude_zero_benchmark_periods() -> None:
+    """Zero benchmark periods belong to neither up nor down regimes.
+
+    Upstream conditioning is strict (``> 0`` / ``< 0``); a flat benchmark
+    period must not enter the up-market subset.
+    """
+    returns = np.array([0.05, 0.005, -0.01, 0.03])
+    benchmark = np.array([0.0, 0.01, -0.02, 0.005])
+    growth_returns = float(np.prod(1.0 + returns[[1, 3]]))
+    growth_benchmark = float(np.prod(1.0 + benchmark[[1, 3]]))
+    expected_up = (growth_returns ** (_ANNUALIZATION / 2) - 1.0) / (
+        growth_benchmark ** (_ANNUALIZATION / 2) - 1.0
+    )
+    assert up_capture(returns, benchmark) == pytest.approx(expected_up)
+    assert bull_beta(returns, benchmark) == pytest.approx(
+        alpha_beta(returns[[1, 3]], benchmark[[1, 3]])[1]
+    )
+    batting = batting_average(returns, benchmark)
+    # Shares of positive active return (overall / up bench>0 / down bench<0).
+    assert batting.overall == pytest.approx(0.75)
+    assert batting.up_market == pytest.approx(0.5)
+    assert batting.down_market == pytest.approx(1.0)
 
 
 def test_downside_risk_hand_computed() -> None:
@@ -105,10 +130,10 @@ def test_up_and_down_capture_hand_computed() -> None:
     assert up_down_capture(returns, benchmark, annualization=2.0) == pytest.approx(up / down)
 
 
-def test_capture_subsets_treat_zero_benchmark_as_up() -> None:
+def test_capture_subsets_exclude_zero_benchmark() -> None:
     returns = np.array([0.10, -0.02])
     benchmark = np.array([0.0, -0.01])
-    assert math.isinf(up_capture(returns, benchmark, annualization=2.0))
+    assert math.isnan(up_capture(returns, benchmark, annualization=2.0))
     assert down_capture(returns, benchmark, annualization=2.0) == pytest.approx(
         (-0.0396) / (-0.0199)
     )
@@ -231,10 +256,10 @@ def test_up_and_down_alpha_beta_match_subset_computation() -> None:
     assert down_alpha_beta(returns, benchmark, annualization=2.0) == pytest.approx(down)
 
 
-def test_up_alpha_beta_includes_zero_benchmark() -> None:
-    returns = np.array([0.02, 0.04, -0.01])
-    benchmark = np.array([0.0, 0.01, -0.02])
-    expected = alpha_beta(returns[[0, 1]], benchmark[[0, 1]], annualization=2.0)
+def test_up_alpha_beta_excludes_zero_benchmark() -> None:
+    returns = np.array([0.02, 0.04, 0.01, -0.01])
+    benchmark = np.array([0.0, 0.01, 0.005, -0.02])
+    expected = alpha_beta(returns[[1, 2]], benchmark[[1, 2]], annualization=2.0)
     assert up_alpha_beta(returns, benchmark, annualization=2.0) == pytest.approx(expected)
 
 

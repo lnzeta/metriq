@@ -189,7 +189,7 @@ def up_capture(
     *,
     annualization: float = _DEFAULT_ANNUALIZATION,
 ) -> float:
-    """Calculate the capture ratio when the benchmark is non-negative.
+    """Calculate the capture ratio when the benchmark is positive.
 
     Args:
         returns: Per-period simple returns.
@@ -203,7 +203,7 @@ def up_capture(
         ValueError: If the inputs have different lengths.
     """
     left, right = _paired_samples(returns, benchmark)
-    return _subset_capture(left, right, right >= 0.0, annualization)
+    return _subset_capture(left, right, right > 0.0, annualization)
 
 
 def down_capture(
@@ -281,7 +281,7 @@ def batting_average(returns: object, benchmark: object) -> BattingAverage:
     active = left - right
     return BattingAverage(
         overall=_mean_positive(active),
-        up_market=_mean_positive(active[right >= 0.0]),
+        up_market=_mean_positive(active[right > 0.0]),
         down_market=_mean_positive(active[right < 0.0]),
     )
 
@@ -671,7 +671,7 @@ def up_alpha_beta(
     ddof: int = 0,
     alpha_basis: str = "geometric",
 ) -> tuple[float, float]:
-    """Calculate alpha and beta when the benchmark is non-negative.
+    """Calculate alpha and beta when the benchmark is positive.
 
     Args:
         returns: Per-period simple returns.
@@ -688,7 +688,7 @@ def up_alpha_beta(
         ValueError: If the inputs have different lengths.
     """
     left, right = _paired_samples(returns, benchmark)
-    selected = right >= 0.0
+    selected = right > 0.0
     return alpha_beta(
         left[selected],
         right[selected],
@@ -914,10 +914,10 @@ def bull_beta(
     ddof: int = 0,
     alpha_basis: str = "geometric",
 ) -> float:
-    """Calculate beta over bull (non-negative benchmark) periods.
+    """Calculate beta over bull (positive benchmark) periods.
 
     This is the beta leg of :func:`up_alpha_beta`, under the same regime
-    definition: periods whose benchmark return is non-negative.
+    definition: periods whose benchmark return is positive.
 
     Args:
         returns: Per-period simple returns.
@@ -986,7 +986,7 @@ def timing_ratio(
 ) -> float:
     """Calculate the Timing Ratio (bull beta over bear beta).
 
-    Above 1, the series moved more with the benchmark in non-negative
+    Above 1, the series moved more with the benchmark in positive
     benchmark periods than in negative ones.
 
     Args:

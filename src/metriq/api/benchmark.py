@@ -174,7 +174,7 @@ class BenchmarkMetrics:
         )
 
     def up_alpha_beta(self) -> tuple[float, float]:
-        """Return alpha and beta in non-negative benchmark periods."""
+        """Return alpha and beta in positive benchmark periods."""
         return self._memo(
             "up_alpha_beta",
             lambda: core_benchmark.up_alpha_beta(
@@ -241,7 +241,7 @@ class BenchmarkMetrics:
         return self.risk_decomposition().total_risk
 
     def bull_beta(self) -> float:
-        """Return beta in non-negative benchmark periods."""
+        """Return beta in positive benchmark periods."""
         return self._memo(
             "bull_beta",
             lambda: core_benchmark.bull_beta(
