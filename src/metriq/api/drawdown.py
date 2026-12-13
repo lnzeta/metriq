@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -66,6 +66,7 @@ class Drawdown:
     dates: DateArray
     episodes: DrawdownEpisodes
     max_drawdown: float
+    _cache: dict[str, Any] = field(default_factory=dict, init=False, repr=False, compare=False)
 
     def __len__(self) -> int:
         """Return the number of drawdown episodes."""
@@ -118,12 +119,24 @@ class Drawdown:
         )
 
     def _recovery_indices(self) -> np.ndarray:
-        """Return the first recovery index after each episode start, or -1."""
-        indices = np.full(len(self.episodes), -1, dtype=np.int64)
-        for position, start in enumerate(self.episodes.start_indices):
-            recovered = np.flatnonzero(self.series[start + 1 :] == 0.0)
-            if recovered.size:
-                indices[position] = start + 1 + int(recovered[0])
+        """Return the first recovery index after each episode start, or -1.
+
+        One ``searchsorted`` over the zero positions replaces a per-episode
+        rescan of the remaining series (O(n + E log n) instead of O(E * n));
+        the result is cached for the aggregate accessors.
+        """
+        cached = self._cache.get("recovery_indices")
+        if cached is not None:
+            return cached
+        starts = self.episodes.start_indices
+        indices = np.full(starts.size, -1, dtype=np.int64)
+        if starts.size:
+            zeros = np.flatnonzero(self.series == 0.0)
+            if zeros.size:
+                positions = np.searchsorted(zeros, starts + 1)
+                found = positions < zeros.size
+                indices[found] = zeros[positions[found]]
+        self._cache["recovery_indices"] = indices
         return indices
 
     def _recovered_mask(self) -> np.ndarray:

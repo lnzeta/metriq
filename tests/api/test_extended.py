@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 import metriq as mq
+from metriq.api import functions as api_functions
 from metriq.core import benchmark as core_benchmark
 from metriq.core import metrics as core_metrics
 from metriq.core import rolling as core_rolling
@@ -484,3 +485,41 @@ def test_benchmark_declared_returns_keep_their_semantics() -> None:
     price_benchmark = mq.metrics(prices, dates=dates, kind="prices")
     _alpha_p, expected_beta_p = core_benchmark.alpha_beta(strategy, price_benchmark.returns())
     assert prepared.compare(price_benchmark).beta() == pytest.approx(expected_beta_p)
+
+
+def test_benchmark_rolling_matches_functions_layer() -> None:
+    """BenchmarkMetrics rolling runs on stored alignment with identical values.
+
+    Regression coverage for delegating to the core kernels directly instead
+    of re-aligning per call: defaults (ddof, annualization, deannualized rf)
+    must match the functions layer exactly.
+    """
+    returns = _returns()
+    benchmark = _benchmark()
+    dates = _dates(returns.size)
+    prepared = mq.metrics(returns, dates=dates, kind="returns", rf=0.03)
+    benchmark_prepared = mq.metrics(benchmark, dates=dates, kind="returns")
+    comparison = prepared.compare(benchmark_prepared)
+
+    for name in (
+        "rolling_beta",
+        "rolling_alpha",
+        "rolling_capture",
+        "rolling_correlation",
+        "rolling_excess_sharpe",
+    ):
+        np.testing.assert_allclose(
+            getattr(comparison, name)(60),
+            getattr(api_functions, name)(prepared, benchmark_prepared, 60),
+            equal_nan=True,
+        )
+    alpha, beta = comparison.rolling_alpha_beta(60)
+    expected_alpha, expected_beta = api_functions.rolling_alpha_beta(
+        prepared, benchmark_prepared, 60
+    )
+    np.testing.assert_allclose(alpha, expected_alpha, equal_nan=True)
+    np.testing.assert_allclose(beta, expected_beta, equal_nan=True)
+    # Scalar accessors are memoized on the comparison object.
+    assert comparison.alpha_beta() is comparison.alpha_beta()
+    assert comparison.risk_decomposition() is comparison.risk_decomposition()
+    assert comparison.alpha() == pytest.approx(comparison.alpha_beta()[0])

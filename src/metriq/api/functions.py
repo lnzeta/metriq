@@ -1918,6 +1918,8 @@ def drawdown(
     )
     observed = result.series[~np.isnan(result.series)]
     maximum = float(observed.min()) if observed.size else float("nan")
+    result.series.setflags(write=False)
+    result.dates.setflags(write=False)
     return Drawdown(
         series=result.series,
         dates=result.dates,

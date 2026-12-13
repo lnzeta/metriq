@@ -352,8 +352,11 @@ def _scaled_evar(
         upper += 4.0
         if upper > _EVAR_MAX_LOG_INVERSE_TEMPERATURE:
             return 0.0
-    if _evar_objective(lower, losses, log_weights, log_tail)[1] >= 0.0:
-        return _evar_objective(lower, losses, log_weights, log_tail)[0]
+    lower_value, lower_gradient, _lower_curvature = _evar_objective(
+        lower, losses, log_weights, log_tail
+    )
+    if lower_gradient >= 0.0:
+        return lower_value
     return _evar_stationary(lower, upper, losses, log_weights, log_tail)
 
 

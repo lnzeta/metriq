@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Literal
 
 import numpy as np
+from numpy.lib.stride_tricks import sliding_window_view
 
 from metriq.core import metrics as core_metrics
 from metriq.core.types import DateArray, FloatArray, IntArray, as_datetime64_ns, as_float64_1d
@@ -30,16 +31,23 @@ def rolling_rank(values: object, window: int) -> FloatArray:
         msg = f"window must be positive, got {window}"
         raise ValueError(msg)
     result = np.full(sample.size, np.nan, dtype=np.float64)
-    for position in range(sample.size):
-        start = max(0, position - window + 1)
-        chunk = sample[start : position + 1]
-        observed = chunk[~np.isnan(chunk)]
-        if observed.size == 0:
-            continue
-        last = observed[-1]
-        less = np.count_nonzero(observed < last)
-        equal = np.count_nonzero(observed == last)
-        result[position] = (less + 0.5 * (equal + 1.0)) / observed.size * _PERCENT
+    if sample.size == 0:
+        return result
+    padded = np.concatenate((np.full(window - 1, np.nan), sample))
+    windows = sliding_window_view(padded, window)
+    chunk_rows = max(1, min(4096, 4_194_304 // window))
+    for start in range(0, sample.size, chunk_rows):
+        stop = min(start + chunk_rows, sample.size)
+        chunk = windows[start:stop]
+        valid = ~np.isnan(chunk)
+        counts = valid.sum(axis=1)
+        last_index = window - 1 - np.argmax(valid[:, ::-1], axis=1)
+        last = chunk[np.arange(stop - start), last_index]
+        less = np.count_nonzero(valid & (chunk < last[:, None]), axis=1)
+        equal = np.count_nonzero(valid & (chunk == last[:, None]), axis=1)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            ranks = (less + 0.5 * (equal + 1.0)) / counts * _PERCENT
+        result[start:stop] = np.where(counts > 0, ranks, np.nan)
     return result
 
 

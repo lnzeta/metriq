@@ -236,11 +236,41 @@ def aggregate_returns(
     return result, dates_array[ends]
 
 
+def _civil_year(days: np.ndarray) -> np.ndarray:
+    """Return the calendar year of epoch-day numbers (Hinnant's algorithm)."""
+    shifted = days + 719468
+    era = np.floor_divide(shifted, 146097)
+    day_of_era = shifted - era * 146097
+    year_of_era = (
+        day_of_era - day_of_era // 1460 + day_of_era // 36524 - day_of_era // 146096
+    ) // 365
+    year = year_of_era + era * 400
+    day_of_year = day_of_era - (365 * year_of_era + year_of_era // 4 - year_of_era // 100)
+    month_index = (5 * day_of_year + 2) // 153
+    month = np.where(month_index < 10, month_index + 3, month_index - 9)  # noqa: PLR2004
+    return np.where(month <= 2, year + 1, year)  # noqa: PLR2004
+
+
+def _jan1_days(year: np.ndarray) -> np.ndarray:
+    """Return epoch-day numbers of January 1 for calendar years."""
+    shifted_year = year - 1
+    era = np.floor_divide(shifted_year, 400)
+    year_of_era = shifted_year - era * 400
+    day_of_year = (153 * 10 + 2) // 5
+    day_of_era = year_of_era * 365 + year_of_era // 4 - year_of_era // 100 + day_of_year
+    return era * 146097 + day_of_era - 719468
+
+
 def _iso_week_codes(dates: DateArray) -> np.ndarray:
     """Return integer ISO year-week codes for a date array."""
-    days = dates.astype("datetime64[D]")
-    iso = np.array([date.item().isocalendar() for date in days], dtype=object)
-    return np.array([year * 100 + week for year, week, _ in iso], dtype=np.int64)
+    days = dates.astype("datetime64[D]").astype(np.int64)
+    if days.size == 0:
+        return np.empty(0, dtype=np.int64)
+    weekday = (days + 3) % 7
+    thursday = days + (3 - weekday)
+    iso_year = _civil_year(thursday)
+    week = (thursday - _jan1_days(iso_year)) // 7 + 1
+    return iso_year * 100 + week
 
 
 def drawdown_series(returns: object) -> FloatArray:

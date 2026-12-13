@@ -369,12 +369,18 @@ class Metrics:
         """Return the drawdown series and its episodes."""
         from metriq.api.functions import drawdown  # noqa: PLC0415
 
-        return drawdown(
+        key = f"_drawdown:{baseline}:{episode_policy}:{include_clean_depth}"
+        cached = self._cache.get(key)
+        if cached is not None:
+            return cast("Drawdown", cached)
+        computed = drawdown(
             self,
             baseline=baseline,
             episode_policy=episode_policy,
             include_clean_depth=include_clean_depth,
         )
+        self._cache[key] = computed
+        return computed
 
     def downside_risk(
         self,

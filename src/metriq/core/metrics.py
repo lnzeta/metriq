@@ -1329,18 +1329,15 @@ def pain_index(returns: object) -> float:
 
 def _drawdown_troughs(drawdown: FloatArray) -> FloatArray:
     """Return each underwater run's trough depth, deepest first."""
-    troughs: list[float] = []
-    current: float | None = None
-    for value in drawdown:
-        if value < 0.0:
-            current = float(value) if current is None else min(current, float(value))
-        elif current is not None:
-            troughs.append(current)
-            current = None
-    if current is not None:
-        troughs.append(current)
+    underwater = drawdown < 0.0
+    if not bool(underwater.any()):
+        return np.empty(0, dtype=np.float64)
+    padded = np.concatenate(([False], underwater, [False]))
+    starts = np.flatnonzero(np.diff(padded.astype(np.int8)) == 1)
+    filled = np.where(underwater, drawdown, np.inf)
+    troughs = np.minimum.reduceat(filled, starts)
     troughs.sort()
-    return np.asarray(troughs, dtype=np.float64)
+    return troughs
 
 
 def _drawdown_ratio_parts(
@@ -2044,15 +2041,13 @@ def treynor_ratio(
 def _longest_run(flags: object) -> int:
     """Return the length of the longest run of true values."""
     values = np.asarray(flags, dtype=bool)
-    best = 0
-    current = 0
-    for flag in values:
-        if flag:
-            current += 1
-            best = max(best, current)
-        else:
-            current = 0
-    return best
+    if not bool(values.any()):
+        return 0
+    padded = np.concatenate(([False], values, [False]))
+    changes = np.flatnonzero(np.diff(padded.astype(np.int8)))
+    starts = changes[0::2]
+    ends = changes[1::2]
+    return int(np.max(ends - starts))
 
 
 def consecutive_wins(returns: object) -> int:

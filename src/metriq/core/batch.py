@@ -89,22 +89,24 @@ def _row_count(mask: np.ndarray) -> FloatArray:
     return np.count_nonzero(mask, axis=1).astype(np.float64)
 
 
-def _row_mean(values: FloatArray, mask: np.ndarray) -> FloatArray:
+def _row_mean(values: FloatArray, mask: np.ndarray, count: FloatArray | None = None) -> FloatArray:
     """Return a NaN-aware row mean without empty-slice warnings."""
-    count = _row_count(mask)
+    if count is None:
+        count = _row_count(mask)
     total = np.where(mask, values, 0.0).sum(axis=1)
     result = np.full(values.shape[0], np.nan, dtype=np.float64)
     np.divide(total, count, out=result, where=count > 0)
     return result
 
 
-def _row_std(values: FloatArray) -> FloatArray:
+def _row_std(values: FloatArray, mask: np.ndarray | None = None) -> FloatArray:
     """Return a NaN-aware sample standard deviation (ddof=1) per row."""
-    count = _row_count(~np.isnan(values))
+    count = _row_count(~np.isnan(values) if mask is None else mask)
     result = np.full(values.shape[0], np.nan, dtype=np.float64)
     enough = count >= _MIN_OBSERVATIONS
     if bool(enough.any()):
-        result[enough] = np.nanstd(values[enough], axis=1, ddof=1)
+        subset = values if bool(enough.all()) else values[enough]
+        result[enough] = np.nanstd(subset, axis=1, ddof=1)
     return result
 
 
@@ -120,45 +122,42 @@ def _zero_out_fperr(values: FloatArray) -> FloatArray:
     return np.where(np.abs(values) < _FPERR_TOLERANCE, 0.0, values)
 
 
-def _row_skew(values: FloatArray, mask: np.ndarray) -> FloatArray:
-    """Return pandas-compatible row skewness."""
-    count = _row_count(mask)
-    mean = _row_mean(values, mask)
+def _row_shape(
+    values: FloatArray, mask: np.ndarray, count: FloatArray, mean: FloatArray
+) -> tuple[FloatArray, FloatArray]:
+    """Return pandas-compatible row skewness and excess kurtosis.
+
+    Both moments share one deviations matrix and the caller's count/mean,
+    instead of rebuilding them per statistic.
+    """
     deviations = values - mean[:, None]
     deviations[~mask] = 0.0
     second = _zero_out_fperr(np.einsum("ij,ij->i", deviations, deviations))
     third = _zero_out_fperr(np.einsum("ij,ij,ij->i", deviations, deviations, deviations))
-    result = np.full(values.shape[0], np.nan, dtype=np.float64)
-    valid = count >= 3  # noqa: PLR2004
-    coefficient = np.zeros_like(count)
-    coefficient[valid] = count[valid] * np.sqrt(count[valid] - 1.0) / (count[valid] - 2.0)
-    with np.errstate(invalid="ignore", divide="ignore", over="ignore"):
-        candidate = coefficient * third / second**1.5
-    result[valid] = candidate[valid]
-    result[valid & (second == 0)] = np.nan
-    return result
-
-
-def _row_kurtosis(values: FloatArray, mask: np.ndarray) -> FloatArray:
-    """Return pandas-compatible row excess kurtosis."""
-    count = _row_count(mask)
-    mean = _row_mean(values, mask)
-    deviations = values - mean[:, None]
-    deviations[~mask] = 0.0
-    second = _zero_out_fperr(np.einsum("ij,ij->i", deviations, deviations))
     fourth = _zero_out_fperr(
         np.einsum("ij,ij,ij,ij->i", deviations, deviations, deviations, deviations)
     )
-    result = np.full(values.shape[0], np.nan, dtype=np.float64)
-    valid = count >= 4  # noqa: PLR2004
+    skew = np.full(values.shape[0], np.nan, dtype=np.float64)
+    valid_skew = count >= 3  # noqa: PLR2004
+    coefficient = np.zeros_like(count)
+    coefficient[valid_skew] = (
+        count[valid_skew] * np.sqrt(count[valid_skew] - 1.0) / (count[valid_skew] - 2.0)
+    )
+    with np.errstate(invalid="ignore", divide="ignore", over="ignore"):
+        skew_candidate = coefficient * third / second**1.5
+    skew[valid_skew] = skew_candidate[valid_skew]
+    skew[valid_skew & (second == 0)] = np.nan
+
+    kurtosis = np.full(values.shape[0], np.nan, dtype=np.float64)
+    valid_kurtosis = count >= 4  # noqa: PLR2004
     numerator = count * (count + 1.0) * (count - 1.0) * fourth
     denominator = (count - 2.0) * (count - 3.0) * second**2
     with np.errstate(invalid="ignore", divide="ignore", over="ignore"):
         adjustment = 3.0 * (count - 1.0) ** 2 / ((count - 2.0) * (count - 3.0))
-        candidate = numerator / denominator - adjustment
-    result[valid] = candidate[valid]
-    result[valid & (second == 0)] = np.nan
-    return result
+        kurtosis_candidate = numerator / denominator - adjustment
+    kurtosis[valid_kurtosis] = kurtosis_candidate[valid_kurtosis]
+    kurtosis[valid_kurtosis & (second == 0)] = np.nan
+    return skew, kurtosis
 
 
 def batch_metrics(
@@ -380,9 +379,10 @@ def _row_stats_numpy(
     """Compute per-row statistics with numpy passes."""
     valid = ~np.isnan(returns)
     count = _row_count(valid)
-    mean = _row_mean(returns, valid)
+    mean = _row_mean(returns, valid, count)
     excess = returns - rate
-    excess_mean = _row_mean(excess, valid)
+    excess_mean = _row_mean(excess, valid, count)
+    skew, kurtosis = _row_shape(returns, valid, count, mean)
     if kind == "prices":
         price_valid = ~np.isnan(prices)
         periods = _row_count(price_valid) - 1.0
@@ -399,16 +399,16 @@ def _row_stats_numpy(
     return _RowStats(
         count=count,
         mean=mean,
-        std=_row_std(returns),
+        std=_row_std(returns, valid),
         excess_mean=excess_mean,
-        excess_std=_row_std(excess),
-        downside=np.sqrt(_row_mean(np.minimum(excess, 0.0) ** 2, valid)),
-        best=_row_extreme(returns, valid, maximum=True),
-        worst=_row_extreme(returns, valid, maximum=False),
+        excess_std=_row_std(excess, valid),
+        downside=np.sqrt(_row_mean(np.minimum(excess, 0.0) ** 2, valid, count)),
+        best=_row_extreme(returns, valid, maximum=True, count=count),
+        worst=_row_extreme(returns, valid, maximum=False, count=count),
         win_rate=_row_win_rate(returns, valid, count),
         profit_factor=_row_profit_factor(returns),
-        skew=_row_skew(returns, valid),
-        kurtosis=_row_kurtosis(returns, valid),
+        skew=skew,
+        kurtosis=kurtosis,
         max_drawdown=max_drawdown_rows(
             prices,
             baseline=drawdown_baseline,
@@ -485,9 +485,16 @@ def _row_stats_numba(
     )
 
 
-def _row_extreme(values: FloatArray, mask: np.ndarray, *, maximum: bool) -> FloatArray:
+def _row_extreme(
+    values: FloatArray,
+    mask: np.ndarray,
+    *,
+    maximum: bool,
+    count: FloatArray | None = None,
+) -> FloatArray:
     """Return the row maximum or minimum of observed values."""
-    count = _row_count(mask)
+    if count is None:
+        count = _row_count(mask)
     if maximum:
         filled = np.where(mask, values, -np.inf)
         result = filled.max(axis=1)

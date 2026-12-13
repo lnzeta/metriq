@@ -119,6 +119,32 @@ def test_table_support_branches() -> None:
     assert np.isnan(quantstats_support.montecarlo_distribution([])["mean"])
 
 
+def test_rolling_rank_matches_naive_reference() -> None:
+    """Chunked sliding-window ranks match the per-position definition."""
+    rng = np.random.default_rng(4)
+    for _trial in range(20):
+        size = int(rng.integers(0, 60))
+        window = int(rng.integers(1, 15))
+        values = rng.normal(0.0, 1.0, size)
+        if size > 5:
+            values[2] = np.nan
+            values[-1] = np.nan
+            values[3] = values[1]
+        expected = np.full(size, np.nan)
+        for position in range(size):
+            chunk = values[max(0, position - window + 1) : position + 1]
+            observed = chunk[~np.isnan(chunk)]
+            if observed.size == 0:
+                continue
+            last = observed[-1]
+            less = np.count_nonzero(observed < last)
+            equal = np.count_nonzero(observed == last)
+            expected[position] = (less + 0.5 * (equal + 1.0)) / observed.size * 100.0
+        np.testing.assert_allclose(
+            quantstats_support.rolling_rank(values, window), expected, equal_nan=True
+        )
+
+
 def test_table_branches() -> None:
     """Table helpers cover empty, weekly, yearly, and invalid aggregate paths."""
     dates = np.array(["2020-01-01", "2020-01-02", "2020-01-03"], dtype="datetime64[ns]")

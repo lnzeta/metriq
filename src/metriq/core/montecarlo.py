@@ -8,7 +8,8 @@ formatting to adapters.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Any
 
 import numpy as np
 
@@ -40,6 +41,7 @@ class MonteCarloPaths:
     original: FloatArray
     bust_threshold: float | None = None
     goal_threshold: float | None = None
+    _cache: dict[str, Any] = field(default_factory=dict, init=False, repr=False, compare=False)
 
 
 def montecarlo_paths(
@@ -85,7 +87,8 @@ def montecarlo_paths(
     simulated[:, 0] = values
     for column in range(1, sims):
         simulated[:, column] = rng.permutation(values)
-    cumulative = np.cumprod(1.0 + simulated, axis=0)
+    simulated += 1.0
+    cumulative = np.cumprod(simulated, axis=0, out=simulated)
     return MonteCarloPaths(
         data=cumulative,
         original=cumulative[:, 0].copy(),
@@ -125,7 +128,7 @@ def max_drawdown_stats(paths: MonteCarloPaths) -> dict[str, float]:
         ``percentile_5``, and ``percentile_95``.  ``std`` uses the sample
         (``ddof=1``) convention.
     """
-    drawdowns = _max_drawdowns(paths.data)
+    drawdowns = _path_drawdowns(paths)
     return _distribution_stats(drawdowns, percentiles=(5.0, 95.0))
 
 
@@ -147,7 +150,7 @@ def bust_probability(paths: MonteCarloPaths, threshold: float | None = None) -> 
     if cutoff is None:
         msg = "a bust threshold is required"
         raise ValueError(msg)
-    drawdowns = _max_drawdowns(paths.data)
+    drawdowns = _path_drawdowns(paths)
     return float(np.count_nonzero(drawdowns <= cutoff) / drawdowns.size)
 
 
@@ -266,6 +269,15 @@ def montecarlo_cagr(
     valid = terminal > -1.0
     growth = 1.0 + terminal[valid]
     return np.ascontiguousarray((growth ** (1.0 / years)) - 1.0, dtype=np.float64)
+
+
+def _path_drawdowns(paths: MonteCarloPaths) -> FloatArray:
+    """Return per-path maximum drawdowns, computed once per bundle."""
+    cached = paths._cache.get("max_drawdowns")  # noqa: SLF001
+    if cached is None:
+        cached = _max_drawdowns(paths.data)
+        paths._cache["max_drawdowns"] = cached  # noqa: SLF001
+    return cached
 
 
 def _max_drawdowns(data: FloatArray) -> FloatArray:

@@ -482,7 +482,8 @@ class PerformanceStats:
         self.drawdown = pd.Series(
             result.series, index=self.daily_prices.index, name=self.daily_prices.name
         )
-        self.max_drawdown = core_drawdown.max_drawdown(prices)
+        observed = result.series[~np.isnan(result.series)]
+        self.max_drawdown = float(observed.min()) if observed.size else float("nan")
         self.drawdown_details = self._drawdown_details(result)
         if self.drawdown_details is not None:
             self.avg_drawdown = core_drawdown.avg_drawdown(result.episodes)
