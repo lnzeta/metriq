@@ -684,7 +684,7 @@ class Metrics:
         self,
         *,
         cagr_basis: CagrBasis = "calendar",
-        drawdown_baseline: BaselinePolicy = "running_max",
+        drawdown_baseline: BaselinePolicy = "explicit",
     ) -> float:
         """Return the Pain Ratio (CAGR divided by the Pain Index)."""
         from metriq.api.functions import pain_ratio  # noqa: PLC0415
@@ -695,7 +695,7 @@ class Metrics:
         self,
         *,
         cagr_basis: CagrBasis = "calendar",
-        drawdown_baseline: BaselinePolicy = "running_max",
+        drawdown_baseline: BaselinePolicy = "explicit",
         largest_drawdowns: int = 3,
         adjustment: float = 0.1,
     ) -> float:
@@ -714,7 +714,7 @@ class Metrics:
         self,
         *,
         cagr_basis: CagrBasis = "calendar",
-        drawdown_baseline: BaselinePolicy = "running_max",
+        drawdown_baseline: BaselinePolicy = "explicit",
         modified: bool = True,
     ) -> float:
         """Return the (modified by default) Burke Ratio."""

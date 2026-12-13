@@ -1643,7 +1643,7 @@ def pain_ratio(
     annualization: float | None = None,
     name: str | None = None,
     cagr_basis: core_metrics.CagrBasis = "calendar",
-    drawdown_baseline: core_drawdown.BaselinePolicy = "running_max",
+    drawdown_baseline: core_drawdown.BaselinePolicy = "explicit",
     compounded: bool = True,
 ) -> float:
     """Return the Pain Ratio (CAGR divided by the Pain Index)."""
@@ -1667,7 +1667,7 @@ def sterling_ratio(
     annualization: float | None = None,
     name: str | None = None,
     cagr_basis: core_metrics.CagrBasis = "calendar",
-    drawdown_baseline: core_drawdown.BaselinePolicy = "running_max",
+    drawdown_baseline: core_drawdown.BaselinePolicy = "explicit",
     compounded: bool = True,
     largest_drawdowns: int = 3,
     adjustment: float = 0.1,
@@ -1695,7 +1695,7 @@ def burke_ratio(
     annualization: float | None = None,
     name: str | None = None,
     cagr_basis: core_metrics.CagrBasis = "calendar",
-    drawdown_baseline: core_drawdown.BaselinePolicy = "running_max",
+    drawdown_baseline: core_drawdown.BaselinePolicy = "explicit",
     compounded: bool = True,
     modified: bool = True,
 ) -> float:

@@ -8,6 +8,7 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
+from metriq.core.drawdown import auto_drawdown_series
 from metriq.core.metrics import (
     adjusted_sortino,
     alpha,
@@ -17,6 +18,7 @@ from metriq.core.metrics import (
     avg_nonzero_return,
     avg_win_return,
     beta,
+    burke_ratio,
     cagr,
     cagr_from_total,
     calmar,
@@ -34,6 +36,8 @@ from metriq.core.metrics import (
     omega,
     outlier_loss_ratio,
     outlier_win_ratio,
+    pain_index,
+    pain_ratio,
     payoff_ratio,
     probabilistic_sharpe_ratio,
     profit_factor,
@@ -47,6 +51,7 @@ from metriq.core.metrics import (
     sharpe,
     skew,
     sortino,
+    sterling_ratio,
     tail_ratio,
     treynor_ratio,
     ulcer_index,
@@ -145,6 +150,41 @@ def test_omega() -> None:
     assert np.isnan(omega([0.01]))
     assert np.isnan(omega(values, required_return=-1.0))
     assert np.isnan(omega([0.01, 0.02]))
+
+
+def test_pain_family_uses_explicit_baseline() -> None:
+    """Pain ratios share pain_index's explicit-baseline drawdown series.
+
+    Regression: pain_ratio/sterling/burke used the running-max baseline on
+    rebuilt wealth (first-period loss invisible) while pain_index used the
+    explicit baseline, so the Pain Ratio denominator was not the Pain Index.
+    """
+    values = np.array([-0.05, 0.10, -0.20, 0.05])
+    dates = np.array(
+        ["2024-01-31", "2024-02-29", "2024-03-28", "2024-04-30"], dtype="datetime64[D]"
+    )
+    growth = cagr(values, dates, kind="returns", basis="periods", annualization=252)
+    assert pain_ratio(
+        values, dates, kind="returns", cagr_basis="periods", annualization=252
+    ) == pytest.approx(growth / pain_index(values))
+    drawdown = auto_drawdown_series(values)
+    assert burke_ratio(
+        values, dates, kind="returns", cagr_basis="periods", annualization=252
+    ) == pytest.approx(growth / float(np.sqrt(np.mean(drawdown**2))))
+    # Explicit troughs are -0.20 and -0.05: mean of the deepest 3, plus 0.1.
+    assert sterling_ratio(
+        values, dates, kind="returns", cagr_basis="periods", annualization=252
+    ) == pytest.approx(growth / 0.225)
+    # The legacy running-max baseline remains available on request and differs.
+    legacy = pain_ratio(
+        values,
+        dates,
+        kind="returns",
+        cagr_basis="periods",
+        annualization=252,
+        drawdown_baseline="running_max",
+    )
+    assert legacy != pytest.approx(growth / pain_index(values))
 
 
 def test_gain_to_pain_ratio() -> None:

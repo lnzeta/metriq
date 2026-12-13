@@ -1394,14 +1394,16 @@ def pain_ratio(
     kind: Kind = "prices",
     annualization: float = _DEFAULT_ANNUALIZATION,
     cagr_basis: CagrBasis = "calendar",
-    drawdown_baseline: BaselinePolicy = "running_max",
+    drawdown_baseline: BaselinePolicy = "explicit",
     compounded: bool = True,
 ) -> float:
     """Calculate the Pain Ratio (CAGR divided by the Pain Index).
 
-    The Pain Index here is the mean absolute drawdown of the kind-resolved
-    price path, as in :func:`calmar` but averaging every observation rather
-    than taking only the maximum drawdown.
+    The Pain Index here is the mean absolute drawdown under the explicit
+    baseline — the same series :func:`pain_index` uses, so the denominator
+    is exactly the Pain Index of the return-equivalent sample — averaging
+    every observation rather than taking only the maximum as in
+    :func:`calmar`.
 
     Args:
         values: Prices or simple returns.
@@ -1438,7 +1440,7 @@ def sterling_ratio(
     kind: Kind = "prices",
     annualization: float = _DEFAULT_ANNUALIZATION,
     cagr_basis: CagrBasis = "calendar",
-    drawdown_baseline: BaselinePolicy = "running_max",
+    drawdown_baseline: BaselinePolicy = "explicit",
     compounded: bool = True,
     largest_drawdowns: int = 3,
     adjustment: float = 0.1,
@@ -1505,7 +1507,7 @@ def burke_ratio(
     kind: Kind = "prices",
     annualization: float = _DEFAULT_ANNUALIZATION,
     cagr_basis: CagrBasis = "calendar",
-    drawdown_baseline: BaselinePolicy = "running_max",
+    drawdown_baseline: BaselinePolicy = "explicit",
     compounded: bool = True,
     modified: bool = True,
 ) -> float:
