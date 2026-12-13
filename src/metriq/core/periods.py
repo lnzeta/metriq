@@ -888,18 +888,24 @@ def prepare_benchmark_returns(
     benchmark: object,
     benchmark_dates: object,
     period: object,
+    *,
+    from_returns: bool = False,
 ) -> tuple[FloatArray, DateArray]:
     """Prepare benchmark values against a strategy period.
 
     When the benchmark and strategy indexes differ, the benchmark is rebuilt
     as a price index, backfilled onto a daily calendar, resampled to the
     strategy dates, converted back to returns, and filled with zero.  Missing
-    observations are then dropped and price-like values converted to returns.
+    observations are then dropped and price-like values converted to returns,
+    unless ``from_returns`` is set: the values are then already returns and
+    are kept as-is (only infinities become NaN).
 
     Args:
         benchmark: Benchmark prices or returns.
         benchmark_dates: Dates aligned with ``benchmark``.
         period: Strategy dates the benchmark is aligned to.
+        from_returns: Treat ``benchmark`` as already-converted returns and
+            skip the price-like percentage-change conversion.
 
     Returns:
         Prepared benchmark returns and their dates.
@@ -912,6 +918,9 @@ def prepare_benchmark_returns(
     observed = ~np.isnan(values)
     values = values[observed]
     dates = dates[observed]
+    if from_returns:
+        values[np.isinf(values)] = np.nan
+        return values, dates
     return prepare_returns(values, apply_rf=False), dates
 
 
@@ -922,6 +931,7 @@ def align_benchmark_returns(
     benchmark_dates: object | None = None,
     *,
     match_dates: bool = True,
+    from_returns: bool = False,
 ) -> AlignedReturns:
     """Align strategy returns and an optional benchmark to a common start.
 
@@ -936,6 +946,8 @@ def align_benchmark_returns(
         benchmark: Optional benchmark returns or prices.
         benchmark_dates: Dates aligned with ``benchmark``.
         match_dates: Drop missing strategy rows and align the common start.
+        from_returns: Treat ``benchmark`` as already-converted returns and
+            skip the price-like percentage-change conversion.
 
     Returns:
         An :class:`AlignedReturns` bundle.
@@ -954,7 +966,9 @@ def align_benchmark_returns(
     if benchmark_dates is None:
         msg = "benchmark dates are required when a benchmark is supplied"
         raise ValueError(msg)
-    options, option_dates = prepare_benchmark_returns(benchmark, benchmark_dates, dates_array)
+    options, option_dates = prepare_benchmark_returns(
+        benchmark, benchmark_dates, dates_array, from_returns=from_returns
+    )
     if match_dates:
         if options.size == 0:
             msg = "benchmark has no observations in the strategy period"

@@ -17,6 +17,7 @@ from metriq.core import drawdown as core_drawdown
 from metriq.core import inference as core_inference
 from metriq.core import metrics as core_metrics
 from metriq.core import periods as core_periods
+from metriq.core import returns as core_returns
 from metriq.core import risk as core_risk
 from metriq.core import rolling as core_rolling
 
@@ -36,6 +37,17 @@ def _scalar_rf(data: Metrics, rf: float | object | None) -> float:
         msg = "this metric requires a scalar risk-free rate"
         raise TypeError(msg)
     return float(array.item())
+
+
+def _per_period_rf(data: Metrics, rf: float | object | None) -> float:
+    """Return the deannualized scalar risk-free rate for core regressions.
+
+    The scalar ``rf`` (the prepared series' annualized rate, or an explicit
+    annualized override) is deannualized, matching ``excess_returns``.
+    """
+    scalar = _scalar_rf(data, rf)
+    rates = core_returns.deannualize_rates(np.array([scalar]), data.annualization)
+    return float(rates[0])
 
 
 def _resolve(
@@ -78,7 +90,7 @@ def _resolve_benchmark(
     from metriq.api.metrics import metrics as build_metrics  # noqa: PLC0415
 
     if isinstance(benchmark, Metrics):
-        return benchmark.values, benchmark.dates
+        return benchmark.returns(), benchmark.dates
     if benchmark_dates is None:
         try:
             prepared_benchmark = build_metrics(benchmark, kind=benchmark_kind)
@@ -90,9 +102,9 @@ def _resolve_benchmark(
                 dates=fallback_dates,
                 kind=benchmark_kind,
             )
-        return prepared_benchmark.values, prepared_benchmark.dates
+        return prepared_benchmark.returns(), prepared_benchmark.dates
     prepared_benchmark = build_metrics(benchmark, dates=benchmark_dates, kind=benchmark_kind)
-    return prepared_benchmark.values, prepared_benchmark.dates
+    return prepared_benchmark.returns(), prepared_benchmark.dates
 
 
 def _aligned_benchmark(
@@ -119,6 +131,7 @@ def _aligned_benchmark(
         prepared.dates,
         benchmark_values,
         benchmark_dates_array,
+        from_returns=True,
     )
     return aligned.values, cast("FloatArray", aligned.benchmark), prepared
 
@@ -586,13 +599,17 @@ def rolling_alpha(
     name: str | None = None,
     benchmark_dates: object | None = None,
     benchmark_kind: str = "returns",
-    risk_free: float = 0.0,
+    risk_free: float | None = None,
     ddof: int = 1,
     alpha_basis: core_rolling.RollingAlphaBasis = "geometric",
     nan_policy: str = "propagate",
     min_periods: int | None = None,
 ) -> FloatArray:
-    """Return rolling benchmark alpha with leading NaNs."""
+    """Return rolling benchmark alpha with leading NaNs.
+
+    ``risk_free`` is an annualized scalar rate, deannualized before the
+    regression; ``None`` uses the prepared series' ``rf``.
+    """
     values, bench, prepared = _aligned_benchmark(
         data,
         dates,
@@ -607,7 +624,7 @@ def rolling_alpha(
         values,
         bench,
         window,
-        risk_free=risk_free,
+        risk_free=_per_period_rf(prepared, risk_free),
         annualization=prepared.annualization,
         ddof=ddof,
         alpha_basis=alpha_basis,
@@ -729,7 +746,11 @@ def rolling_alpha_beta(
     nan_policy: str = "propagate",
     min_periods: int | None = None,
 ) -> tuple[FloatArray, FloatArray]:
-    """Return rolling alpha and beta with leading NaNs."""
+    """Return rolling alpha and beta with leading NaNs.
+
+    ``risk_free`` is an annualized scalar rate, deannualized before the
+    regression; ``None`` uses the prepared series' ``rf``.
+    """
     values, bench, prepared = _aligned_benchmark(
         data,
         dates,
@@ -744,7 +765,7 @@ def rolling_alpha_beta(
         values,
         bench,
         window,
-        risk_free=_scalar_rf(prepared, risk_free),
+        risk_free=_per_period_rf(prepared, risk_free),
         annualization=prepared.annualization,
         ddof=ddof,
         alpha_basis=alpha_basis,

@@ -200,6 +200,18 @@ def test_align_benchmark_same_dates() -> None:
         align_benchmark_returns(strategy, dates, benchmark)
 
 
+def test_align_benchmark_from_returns_keeps_values() -> None:
+    """Declared returns are not pct-changed even when they look like prices."""
+    dates = np.array(
+        ["2024-01-01", "2024-01-02", "2024-01-03", "2024-01-04"], dtype="datetime64[D]"
+    )
+    strategy = np.array([0.01, -0.02, 0.03, 0.04])
+    benchmark = np.array([1.5, 0.5, 2.0, 0.2])
+    aligned = align_benchmark_returns(strategy, dates, benchmark, dates, from_returns=True)
+    assert aligned.benchmark is not None
+    assert aligned.benchmark == pytest.approx(benchmark)
+
+
 def test_align_benchmark_reindexes_missing_dates() -> None:
     """Benchmark values missing from a strategy date become NaN."""
     dates = np.array(

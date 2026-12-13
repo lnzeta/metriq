@@ -8,6 +8,7 @@ import pytest
 import metriq as mq
 from metriq.core import benchmark as core_benchmark
 from metriq.core import metrics as core_metrics
+from metriq.core import rolling as core_rolling
 
 pytestmark = pytest.mark.unit
 
@@ -396,3 +397,90 @@ def test_benchmark_p1_api() -> None:
     assert comparison.timing_ratio() == pytest.approx(
         comparison.bull_beta() / comparison.bear_beta()
     )
+
+
+def test_benchmark_alpha_deannualizes_scalar_rf() -> None:
+    """Compare alpha treats Metrics.rf as annualized, not per-period.
+
+    Regression: the annualized rate was fed verbatim to the core per-period
+    regressions, compounding to an alpha near -1 at rf=5%.
+    """
+    returns = _returns()
+    benchmark = _benchmark()
+    dates = _dates(returns.size)
+    prepared = mq.metrics(returns, dates=dates, kind="returns", rf=0.05)
+    benchmark_prepared = mq.metrics(benchmark, dates=dates, kind="returns")
+    comparison = prepared.compare(benchmark_prepared)
+    per_period = (1.0 + 0.05) ** (1.0 / 252.0) - 1.0
+
+    expected_alpha, expected_beta = core_benchmark.alpha_beta(
+        returns, benchmark, risk_free=per_period, annualization=252.0
+    )
+    assert comparison.alpha_beta() == pytest.approx((expected_alpha, expected_beta))
+    assert comparison.alpha() == pytest.approx(expected_alpha)
+    assert comparison.appraisal_ratio() == pytest.approx(
+        core_benchmark.appraisal_ratio(
+            returns, benchmark, risk_free=per_period, annualization=252.0
+        )
+    )
+    for name in ("up_alpha_beta", "down_alpha_beta"):
+        core_fn = getattr(core_benchmark, name)
+        assert getattr(comparison, name)() == pytest.approx(
+            core_fn(returns, benchmark, risk_free=per_period, annualization=252.0)
+        )
+
+
+def test_rolling_alpha_uses_prepared_rf() -> None:
+    """Rolling alpha defaults to the prepared annualized rf, deannualized."""
+    returns = _returns()
+    benchmark = _benchmark()
+    dates = _dates(returns.size)
+    prepared = mq.metrics(returns, dates=dates, kind="returns", rf=0.05)
+    plain = mq.metrics(returns, dates=dates, kind="returns")
+    benchmark_prepared = mq.metrics(benchmark, dates=dates, kind="returns")
+    comparison = prepared.compare(benchmark_prepared)
+    per_period = (1.0 + 0.05) ** (1.0 / 252.0) - 1.0
+
+    rolling_alpha = comparison.rolling_alpha(60)
+    alpha, _beta = comparison.rolling_alpha_beta(60)
+    np.testing.assert_allclose(rolling_alpha, alpha, equal_nan=True)
+    expected = core_rolling.rolling_alpha(
+        returns,
+        benchmark,
+        60,
+        risk_free=per_period,
+        annualization=252.0,
+    )
+    np.testing.assert_allclose(rolling_alpha, expected, equal_nan=True)
+    # An explicit annualized override on an rf=0 series matches the default.
+    overridden = plain.compare(benchmark_prepared).rolling_alpha(60, risk_free=0.05)
+    np.testing.assert_allclose(overridden, expected, equal_nan=True)
+
+
+def test_benchmark_declared_returns_keep_their_semantics() -> None:
+    """All-non-negative returns above 1 are not reinterpreted as prices.
+
+    Regression: alignment re-derived the benchmark kind heuristically
+    (``min >= 0 and max > 1`` looks like prices), silently pct-changing
+    declared returns in both scalar and rolling benchmark metrics.
+    """
+    dates = _dates(10)
+    strategy = np.array([0.02, -0.01, 0.03, 0.0, 0.01, -0.02, 0.04, 0.01, 0.0, 0.02])
+    benchmark = np.array([1.5, 0.5, 2.0, 0.2, 0.3, 0.1, 0.4, 0.6, 0.2, 0.5])
+    prepared = mq.metrics(strategy, dates=dates, kind="returns")
+    benchmark_prepared = mq.metrics(benchmark, dates=dates, kind="returns")
+    comparison = prepared.compare(benchmark_prepared)
+
+    _alpha, expected_beta = core_benchmark.alpha_beta(strategy, benchmark)
+    assert comparison.beta() == pytest.approx(expected_beta)
+    expected_rolling = core_rolling.rolling_beta(strategy, benchmark, 5)
+    np.testing.assert_allclose(comparison.rolling_beta(5), expected_rolling, equal_nan=True)
+    # Scalar/rolling agreement at window == n (first valid rolling index).
+    full_window = comparison.rolling_beta(strategy.size)
+    assert full_window[-1] == pytest.approx(expected_beta)
+
+    # A prices-kind benchmark still aligns through its derived returns.
+    prices = np.cumprod(1.0 + benchmark) * 100.0
+    price_benchmark = mq.metrics(prices, dates=dates, kind="prices")
+    _alpha_p, expected_beta_p = core_benchmark.alpha_beta(strategy, price_benchmark.returns())
+    assert prepared.compare(price_benchmark).beta() == pytest.approx(expected_beta_p)

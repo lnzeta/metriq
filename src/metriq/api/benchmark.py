@@ -10,6 +10,7 @@ import numpy as np
 from metriq.core import benchmark as core_benchmark
 from metriq.core import metrics as core_metrics
 from metriq.core import periods as core_periods
+from metriq.core import returns as core_returns
 
 if TYPE_CHECKING:
     from metriq.api.metrics import Metrics
@@ -24,6 +25,18 @@ def _scalar_rf(prepared: Metrics) -> float:
         msg = "benchmark alpha requires a scalar risk-free rate"
         raise TypeError(msg)
     return float(array.item())
+
+
+def _per_period_rf(prepared: Metrics) -> float:
+    """Return the per-period risk-free rate for core benchmark regressions.
+
+    ``Metrics.rf`` is an annualized scalar, while the core benchmark
+    regressions subtract a per-period rate from both series.  Deannualize
+    exactly as ``excess_returns`` does for Sharpe/Sortino.
+    """
+    scalar = _scalar_rf(prepared)
+    rates = core_returns.deannualize_rates(np.array([scalar]), prepared.annualization)
+    return float(rates[0])
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -47,6 +60,7 @@ class BenchmarkMetrics:
             self.prepared.dates,
             self.benchmark.returns(),
             self.benchmark.dates,
+            from_returns=True,
         )
         benchmark_values = aligned.benchmark
         if benchmark_values is None:  # pragma: no cover - a benchmark is required
@@ -60,7 +74,7 @@ class BenchmarkMetrics:
         return core_benchmark.alpha_beta(
             self._values,
             self._benchmark_values,
-            risk_free=_scalar_rf(self.prepared),
+            risk_free=_per_period_rf(self.prepared),
             annualization=self.prepared.annualization,
         )
 
@@ -131,7 +145,7 @@ class BenchmarkMetrics:
         return core_benchmark.up_alpha_beta(
             self._values,
             self._benchmark_values,
-            risk_free=_scalar_rf(self.prepared),
+            risk_free=_per_period_rf(self.prepared),
             annualization=self.prepared.annualization,
         )
 
@@ -140,7 +154,7 @@ class BenchmarkMetrics:
         return core_benchmark.down_alpha_beta(
             self._values,
             self._benchmark_values,
-            risk_free=_scalar_rf(self.prepared),
+            risk_free=_per_period_rf(self.prepared),
             annualization=self.prepared.annualization,
         )
 
@@ -153,7 +167,7 @@ class BenchmarkMetrics:
         return core_benchmark.appraisal_ratio(
             self._values,
             self._benchmark_values,
-            risk_free=_scalar_rf(self.prepared),
+            risk_free=_per_period_rf(self.prepared),
             annualization=self.prepared.annualization,
         )
 
@@ -162,7 +176,7 @@ class BenchmarkMetrics:
         return core_benchmark.risk_decomposition(
             self._values,
             self._benchmark_values,
-            risk_free=_scalar_rf(self.prepared),
+            risk_free=_per_period_rf(self.prepared),
             annualization=self.prepared.annualization,
         )
 
@@ -183,7 +197,7 @@ class BenchmarkMetrics:
         return core_benchmark.bull_beta(
             self._values,
             self._benchmark_values,
-            risk_free=_scalar_rf(self.prepared),
+            risk_free=_per_period_rf(self.prepared),
             annualization=self.prepared.annualization,
         )
 
@@ -192,7 +206,7 @@ class BenchmarkMetrics:
         return core_benchmark.bear_beta(
             self._values,
             self._benchmark_values,
-            risk_free=_scalar_rf(self.prepared),
+            risk_free=_per_period_rf(self.prepared),
             annualization=self.prepared.annualization,
         )
 
@@ -201,7 +215,7 @@ class BenchmarkMetrics:
         return core_benchmark.timing_ratio(
             self._values,
             self._benchmark_values,
-            risk_free=_scalar_rf(self.prepared),
+            risk_free=_per_period_rf(self.prepared),
             annualization=self.prepared.annualization,
         )
 
